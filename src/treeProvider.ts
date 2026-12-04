@@ -3,13 +3,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { FileItem } from './models/fileItem';
 import { ConfigManager } from './configManager';
-import { applyOrder, moveSelection, restoreToDefaultPosition } from './ordering';
-
-/** Dot-entries worth showing; everything else starting with `.` stays hidden. */
-const ALLOWED_HIDDEN = ['.vscode', '.env', '.gitignore', '.gitattributes', '.prettierrc', '.eslintrc'];
-
-/** Generated output folders, shown only when explicitly ordered. */
-const GENERATED_FOLDERS = ['dist', 'build', 'out', '.next', '.nuxt'];
+import { isExcluded } from './exclude';
+import {
+    applyOrder,
+    moveSelection,
+    moveSelectionToEdge,
+    placeItems,
+    restoreToDefaultPosition,
+    toPosix
+} from './ordering';
 
 /** Drives the `when` clause that hides Paste while the clipboard is empty. */
 const CLIPBOARD_CONTEXT = 'customFileOrder.hasClipboard';
@@ -20,7 +22,7 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
 
     private configManager: ConfigManager;
     private workspaceRoot: string;
-    private clipboard: { uris: vscode.Uri[]; isCut: boolean } | null = null;
+    private clipboard: { items: FileItem[]; isCut: boolean } | null = null;
 
     constructor(workspaceRoot: string) {
         this.workspaceRoot = workspaceRoot;
@@ -37,11 +39,6 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
     }
 
     getChildren(element?: FileItem): Promise<FileItem[]> {
-        if (!this.workspaceRoot) {
-            vscode.window.showInformationMessage('No workspace folder');
-            return Promise.resolve([]);
-        }
-
         const folderPath = element ? element.filePath : this.workspaceRoot;
         return Promise.resolve(this.getFilesAndFolders(folderPath));
     }
@@ -53,14 +50,16 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
 
         try {
             const customOrder = this.configManager.getOrderForFolder(folderPath);
-            const entries = fs.readdirSync(folderPath, { withFileTypes: true })
-                .filter((entry: fs.Dirent) => this.isVisible(entry, folderPath, customOrder))
+            const dirents = fs.readdirSync(folderPath, { withFileTypes: true });
+            const siblings = new Set(dirents.map((entry: fs.Dirent) => entry.name));
+            const entries = dirents
+                .filter((entry: fs.Dirent) => this.isVisible(entry.name, folderPath, customOrder, siblings))
                 .map((entry: fs.Dirent) => ({ name: entry.name, isDirectory: entry.isDirectory() }));
 
             const ordered = applyOrder(entries, customOrder, this.configManager.getDefaultFoldersFirst());
             const showIndicator = this.configManager.getShowCustomOrderIndicator();
 
-            return ordered.map((entry, index) => {
+            return ordered.map(entry => {
                 const fullPath = path.join(folderPath, entry.name);
                 const item = new FileItem(
                     entry.name,
@@ -69,7 +68,6 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
                     entry.isDirectory,
                     folderPath
                 );
-                item.position = index;
 
                 if (showIndicator && entry.isDirectory) {
                     // A folder is marked when it carries its own rule, not when
@@ -85,17 +83,16 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
         }
     }
 
-    private isVisible(entry: fs.Dirent, folderPath: string, customOrder: string[]): boolean {
-        if (entry.name.startsWith('.')) {
-            return ALLOWED_HIDDEN.some(allowed => entry.name.startsWith(allowed));
+    /**
+     * Hidden entries follow `files.exclude` and `customFileOrder.exclude`, but
+     * anything a folder's rule names explicitly is always shown.
+     */
+    private isVisible(name: string, folderPath: string, customOrder: string[], siblings: ReadonlySet<string>): boolean {
+        if (customOrder.includes(name)) {
+            return true;
         }
-        if (entry.name === 'node_modules' && folderPath === this.workspaceRoot) {
-            return customOrder.includes(entry.name);
-        }
-        if (GENERATED_FOLDERS.includes(entry.name)) {
-            return customOrder.includes(entry.name);
-        }
-        return true;
+        const relative = toPosix(path.relative(this.workspaceRoot, path.join(folderPath, name)));
+        return !isExcluded(relative, this.configManager.getExcludeRules(), sibling => siblings.has(sibling));
     }
 
     /**
@@ -104,6 +101,35 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
      * these run from a held keyboard shortcut.
      */
     async moveItems(items: readonly FileItem[], offset: -1 | 1): Promise<void> {
+        await this.reorderSiblings(
+            items,
+            (order, selected) => moveSelection(order, selected, offset),
+            offset < 0 ? 'up' : 'down',
+            offset < 0 ? 'Already at the top' : 'Already at the bottom'
+        );
+    }
+
+    /** Send the given items to the top or bottom of their folder. */
+    async moveItemsToEdge(items: readonly FileItem[], edge: 'top' | 'bottom'): Promise<void> {
+        await this.reorderSiblings(
+            items,
+            (order, selected) => moveSelectionToEdge(order, selected, edge),
+            `to the ${edge}`,
+            `Already at the ${edge}`
+        );
+    }
+
+    /**
+     * Rewrite the order of the first item's folder with `reorder`. Only items
+     * sharing that folder take part, since siblings are all that can be
+     * reordered against each other.
+     */
+    private async reorderSiblings(
+        items: readonly FileItem[],
+        reorder: (order: string[], selected: ReadonlySet<string>) => string[] | null,
+        movedText: string,
+        unchangedText: string
+    ): Promise<void> {
         if (items.length === 0) {
             return;
         }
@@ -114,33 +140,153 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
             return;
         }
 
-        // Only items sharing a folder can be reordered against each other.
         const moving = items.filter((item: FileItem) => item.parentPath === parentPath);
 
         try {
-            const siblings = this.getFilesAndFolders(parentPath);
-            const newOrder = moveSelection(
-                siblings.map((sibling: FileItem) => sibling.fileName),
-                new Set(moving.map((item: FileItem) => item.fileName)),
-                offset
+            const newOrder = reorder(
+                this.getFilesAndFolders(parentPath).map((sibling: FileItem) => sibling.fileName),
+                new Set(moving.map((item: FileItem) => item.fileName))
             );
 
             if (!newOrder) {
-                vscode.window.setStatusBarMessage(
-                    offset < 0 ? 'Already at the top' : 'Already at the bottom',
-                    1500
-                );
+                vscode.window.setStatusBarMessage(unchangedText, 1500);
                 return;
             }
 
             await this.configManager.setOrderForFolder(parentPath, newOrder);
             this.refresh();
-
-            const label = moving.length === 1 ? `"${moving[0].fileName}"` : `${moving.length} items`;
-            vscode.window.setStatusBarMessage(`Moved ${label} ${offset < 0 ? 'up' : 'down'}`, 1500);
+            vscode.window.setStatusBarMessage(`Moved ${this.describe(moving)} ${movedText}`, 1500);
         } catch (error) {
             vscode.window.showErrorMessage(`Error moving item: ${error}`);
         }
+    }
+
+    /**
+     * Handle a drag and drop inside the view.
+     *
+     * By default a drop works like the built-in Explorer: onto a folder moves
+     * into it, onto a file moves into that file's folder, onto empty space
+     * moves to the workspace root. Nothing is reordered.
+     *
+     * With `reorder` (the "drag to reorder" mode):
+     * - Onto an item in the same folder: reorder, taking the target's place
+     *   (after it when dragging down, before it when dragging up).
+     * - Onto a folder from elsewhere: move into that folder.
+     * - Onto a file from elsewhere: move into that file's folder, just before it.
+     * - Onto empty space: move to the workspace root, or to the bottom of it
+     *   for items already there.
+     */
+    async dropItems(
+        items: readonly FileItem[],
+        target: FileItem | undefined,
+        reorder: boolean = this.configManager.getDragToReorder()
+    ): Promise<void> {
+        const dragged = items.filter(item => item.filePath !== target?.filePath);
+        if (dragged.length === 0) {
+            return;
+        }
+
+        const intoFolder = !!target && target.isDirectory &&
+            (!reorder || dragged.some(item => item.parentPath !== target.parentPath));
+        const destFolder = !target
+            ? this.workspaceRoot
+            : intoFolder ? target.filePath : (target.parentPath || this.workspaceRoot);
+        const anchor = reorder && target && !intoFolder ? target.fileName : undefined;
+
+        const valid = this.withoutSelfNesting(dragged, destFolder);
+        if (valid.length === 0) {
+            return;
+        }
+
+        const local = valid.filter(item => item.parentPath === destFolder);
+        const incoming = valid.filter(item => item.parentPath !== destFolder);
+
+        try {
+            const before = this.getFilesAndFolders(destFolder).map(item => item.fileName);
+
+            // Dragging a block downwards past its target lands after it.
+            const position: 'before' | 'after' = anchor && incoming.length === 0 &&
+                before.indexOf(local[0].fileName) < before.indexOf(anchor) ? 'after' : 'before';
+
+            const arrived = await this.moveIntoFolder(incoming, destFolder);
+            const moved = [...local, ...arrived];
+            if (moved.length === 0) {
+                return;
+            }
+            const names = moved.map(item => item.fileName);
+
+            let newOrder: string[] | null = null;
+            const current = this.getFilesAndFolders(destFolder).map(item => item.fileName);
+            if (anchor) {
+                newOrder = placeItems(current, names, anchor, position);
+            } else if (reorder && !target && arrived.length === 0) {
+                newOrder = moveSelectionToEdge(current, new Set(names), 'bottom');
+            }
+            // Otherwise the items arrived without a position: moveIntoFolder
+            // already appended them to any existing rule.
+
+            if (newOrder) {
+                await this.configManager.setOrderForFolder(destFolder, newOrder);
+            }
+            this.refresh();
+
+            if (newOrder || arrived.length > 0) {
+                vscode.window.setStatusBarMessage(`Moved ${this.describe(moved)}`, 1500);
+            }
+        } catch (error) {
+            this.refresh();
+            vscode.window.showErrorMessage(`Failed to move: ${error}`);
+        }
+    }
+
+    /**
+     * Move items into another folder, carrying their names across the two
+     * folders' rules. Items whose name is already taken there are skipped
+     * rather than overwritten. Returns the items as they are now.
+     */
+    private async moveIntoFolder(items: readonly FileItem[], destFolder: string): Promise<FileItem[]> {
+        const arrived: FileItem[] = [];
+        const clashes: string[] = [];
+
+        for (const item of items) {
+            const sourceFolder = item.parentPath || this.workspaceRoot;
+            const destPath = path.join(destFolder, item.fileName);
+            if (fs.existsSync(destPath)) {
+                clashes.push(item.fileName);
+                continue;
+            }
+
+            await moveResource(item.resourceUri!, vscode.Uri.file(destPath));
+            await this.updateOrderOnDelete(sourceFolder, item.fileName);
+            await this.updateOrderOnCreate(destFolder, item.fileName);
+            arrived.push(new FileItem(
+                item.fileName,
+                destPath,
+                item.collapsibleState ?? vscode.TreeItemCollapsibleState.None,
+                item.isDirectory,
+                destFolder
+            ));
+        }
+
+        if (clashes.length > 0) {
+            vscode.window.showWarningMessage(
+                `Not moved, the destination already has ${clashes.map(name => `"${name}"`).join(', ')}.`
+            );
+        }
+        return arrived;
+    }
+
+    /** Drop folders that would end up inside themselves, saying so once. */
+    private withoutSelfNesting(items: readonly FileItem[], destFolder: string): FileItem[] {
+        const valid = items.filter(item => !(item.isDirectory && isSameOrInside(destFolder, item.filePath)));
+        if (valid.length < items.length) {
+            vscode.window.showWarningMessage('A folder cannot be moved or copied into itself.');
+        }
+        return valid;
+    }
+
+    private describe(items: readonly FileItem[]): string {
+        return items.length === 1 ? `"${items[0].fileName}"` : `${items.length} items`;
     }
 
     /** Put one item back where default sorting would place it. */
@@ -179,50 +325,61 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
 
     // File operations
     async createFile(target?: FileItem): Promise<void> {
-        const baseFolder = this.resolveFolder(target);
-        const name = await vscode.window.showInputBox({ prompt: 'New file name', placeHolder: 'example.ts' });
-        if (!name) {
-            return;
-        }
-
-        const newUri = vscode.Uri.file(path.join(baseFolder, name));
-        try {
-            await vscode.workspace.fs.writeFile(newUri, new Uint8Array());
-            await this.updateOrderOnCreate(baseFolder, name);
-            this.refresh();
-        } catch (error) {
-            vscode.window.showErrorMessage(`Failed to create file: ${error}`);
+        const folder = this.resolveFolder(target);
+        const name = await this.askForName(folder, 'New file name', 'example.ts');
+        if (name) {
+            await this.createEntry(folder, name, 'file');
         }
     }
 
     async createFolder(target?: FileItem): Promise<void> {
-        const baseFolder = this.resolveFolder(target);
-        const name = await vscode.window.showInputBox({ prompt: 'New folder name', placeHolder: 'new-folder' });
-        if (!name) {
-            return;
+        const folder = this.resolveFolder(target);
+        const name = await this.askForName(folder, 'New folder name', 'new-folder');
+        if (name) {
+            await this.createEntry(folder, name, 'folder');
         }
+    }
 
-        const newUri = vscode.Uri.file(path.join(baseFolder, name));
+    /**
+     * Create a file or folder. As in the Explorer, the name may include
+     * subfolders (`lib/util.ts`), which are created along the way; a new file
+     * opens in the editor.
+     */
+    async createEntry(folder: string, name: string, kind: 'file' | 'folder'): Promise<void> {
+        const uri = vscode.Uri.file(path.join(folder, name));
         try {
-            await vscode.workspace.fs.createDirectory(newUri);
-            await this.updateOrderOnCreate(baseFolder, name);
+            if (kind === 'file') {
+                await vscode.workspace.fs.writeFile(uri, new Uint8Array());
+            } else {
+                await vscode.workspace.fs.createDirectory(uri);
+            }
+            // The folder's own list only knows its direct children.
+            await this.updateOrderOnCreate(folder, name.split(/[\\/]/)[0]);
             this.refresh();
+            if (kind === 'file') {
+                await vscode.window.showTextDocument(uri);
+            }
         } catch (error) {
-            vscode.window.showErrorMessage(`Failed to create folder: ${error}`);
+            vscode.window.showErrorMessage(`Failed to create ${kind}: ${error}`);
         }
     }
 
     async renameItem(item: FileItem): Promise<void> {
-        const newName = await vscode.window.showInputBox({ prompt: 'Rename', value: item.fileName });
-        if (!newName || newName === item.fileName) {
-            return;
+        const folder = item.parentPath || this.workspaceRoot;
+        // Like the Explorer, select the name but not the extension.
+        const dot = item.isDirectory ? -1 : item.fileName.lastIndexOf('.');
+        const newName = await this.askForName(folder, 'Rename', undefined, item.fileName, [0, dot > 0 ? dot : item.fileName.length]);
+        if (newName && newName !== item.fileName) {
+            await this.renameTo(item, newName);
         }
+    }
 
-        const parentPath = item.parentPath || this.workspaceRoot;
-        const newUri = vscode.Uri.file(path.join(parentPath, newName));
+    /** Rename in place, keeping the item's spot in its folder's order. */
+    async renameTo(item: FileItem, newName: string): Promise<void> {
+        const folder = item.parentPath || this.workspaceRoot;
         try {
-            await vscode.workspace.fs.rename(item.resourceUri!, newUri, { overwrite: false });
-            await this.updateOrderOnRename(parentPath, item.fileName, newName);
+            await moveResource(item.resourceUri!, vscode.Uri.file(path.join(folder, newName)));
+            await this.updateOrderOnRename(folder, item.fileName, newName);
             this.refresh();
         } catch (error) {
             vscode.window.showErrorMessage(`Failed to rename: ${error}`);
@@ -234,9 +391,18 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
             return;
         }
 
-        const label = items.length === 1 ? items[0].fileName : `${items.length} items`;
-        const confirm = await vscode.window.showWarningMessage(`Delete ${label}?`, { modal: true }, 'Delete');
-        if (confirm !== 'Delete') {
+        const bin = process.platform === 'win32' ? 'Recycle Bin' : 'Trash';
+        const message = items.length === 1
+            ? `Are you sure you want to delete '${items[0].fileName}'?`
+            : `Are you sure you want to delete these ${items.length} items?`;
+        const listed = items.length === 1 ? '' : items.slice(0, 10).map(item => item.fileName).join('\n') +
+            (items.length > 10 ? `\n...and ${items.length - 10} more` : '') + '\n\n';
+        const confirm = await vscode.window.showWarningMessage(
+            message,
+            { modal: true, detail: `${listed}You can restore ${items.length === 1 ? 'it' : 'them'} from the ${bin}.` },
+            `Move to ${bin}`
+        );
+        if (confirm !== `Move to ${bin}`) {
             return;
         }
 
@@ -253,12 +419,9 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
 
     async duplicateItems(items: readonly FileItem[]): Promise<void> {
         for (const item of items) {
-            const destDir = item.parentPath || this.workspaceRoot;
-            const newName = await this.generateCopyName(destDir, item.fileName);
-            const destUri = vscode.Uri.file(path.join(destDir, newName));
+            const folder = item.parentPath || this.workspaceRoot;
             try {
-                await vscode.workspace.fs.copy(item.resourceUri!, destUri, { overwrite: false });
-                await this.updateOrderOnCreate(destDir, newName);
+                await this.copyInto(item, folder);
             } catch (error) {
                 vscode.window.showErrorMessage(`Failed to duplicate "${item.fileName}": ${error}`);
             }
@@ -271,7 +434,7 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
             return;
         }
         this.setClipboard(items, false);
-        vscode.window.setStatusBarMessage(`Copied ${items.length} item(s)`, 1500);
+        vscode.window.setStatusBarMessage(`Copied ${this.describe(items)}`, 1500);
     }
 
     cutItems(items: readonly FileItem[]): void {
@@ -279,44 +442,34 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
             return;
         }
         this.setClipboard(items, true);
-        vscode.window.setStatusBarMessage(`Cut ${items.length} item(s)`, 1500);
+        vscode.window.setStatusBarMessage(`Cut ${this.describe(items)}`, 1500);
     }
 
+    /**
+     * Paste into the target folder, or the target file's folder. Cut items
+     * move, exactly like a drag; copies get a "copy" name when theirs is taken.
+     */
     async pasteInto(target?: FileItem): Promise<void> {
-        if (!this.clipboard || this.clipboard.uris.length === 0) {
+        if (!this.clipboard || this.clipboard.items.length === 0) {
             return;
         }
 
-        const { uris, isCut } = this.clipboard;
+        const { items, isCut } = this.clipboard;
         const destFolder = this.resolveFolder(target);
+        const valid = this.withoutSelfNesting(items, destFolder);
 
         try {
-            for (const source of uris) {
-                const sourceFolder = path.dirname(source.fsPath);
-                const sourceName = path.basename(source.fsPath);
-                if (isCut && sourceFolder === destFolder) {
-                    continue;
-                }
-
-                const destName = await this.generateNonConflictingName(destFolder, sourceName);
-                const destUri = vscode.Uri.file(path.join(destFolder, destName));
-
-                if (isCut) {
-                    // A move, so a failure never leaves the source deleted.
-                    await vscode.workspace.fs.rename(source, destUri, { overwrite: false });
-                    await this.updateOrderOnDelete(sourceFolder, sourceName);
-                } else {
-                    await vscode.workspace.fs.copy(source, destUri, { overwrite: false });
-                }
-
-                await this.updateOrderOnCreate(destFolder, destName);
-            }
-
             if (isCut) {
+                await this.moveIntoFolder(valid.filter(item => item.parentPath !== destFolder), destFolder);
                 this.clearClipboard();
+            } else {
+                for (const item of valid) {
+                    await this.copyInto(item, destFolder);
+                }
             }
             this.refresh();
         } catch (error) {
+            this.refresh();
             vscode.window.showErrorMessage(`Failed to paste: ${error}`);
         }
     }
@@ -359,7 +512,7 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
     }
 
     private setClipboard(items: readonly FileItem[], isCut: boolean): void {
-        this.clipboard = { uris: items.map(item => item.resourceUri!), isCut };
+        this.clipboard = { items: [...items], isCut };
         void vscode.commands.executeCommand('setContext', CLIPBOARD_CONTEXT, true);
     }
 
@@ -376,36 +529,42 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
         return target.isDirectory ? target.filePath : (target.parentPath || this.workspaceRoot);
     }
 
-    private async generateCopyName(folderPath: string, baseName: string): Promise<string> {
-        const ext = path.extname(baseName);
-        const nameOnly = ext ? baseName.slice(0, -ext.length) : baseName;
-        let counter = 1;
-        while (true) {
-            const candidate = `${nameOnly} copy${counter > 1 ? ' ' + counter : ''}${ext}`;
-            const candidateUri = vscode.Uri.file(path.join(folderPath, candidate));
-            try {
-                await vscode.workspace.fs.stat(candidateUri);
-                counter++;
-            } catch {
-                return candidate;
-            }
-        }
+    /** Copy an item into a folder, naming it "x copy.ts" when "x.ts" is taken. */
+    private async copyInto(item: FileItem, folder: string): Promise<void> {
+        const name = availableName(folder, item.fileName);
+        await vscode.workspace.fs.copy(item.resourceUri!, vscode.Uri.file(path.join(folder, name)), { overwrite: false });
+        await this.updateOrderOnCreate(folder, name);
     }
 
-    private async generateNonConflictingName(folderPath: string, baseName: string): Promise<string> {
-        let name = baseName;
-        let counter = 1;
-        while (true) {
-            const candidateUri = vscode.Uri.file(path.join(folderPath, name));
-            try {
-                await vscode.workspace.fs.stat(candidateUri);
-                const ext = path.extname(baseName);
-                const nameOnly = ext ? baseName.slice(0, -ext.length) : baseName;
-                name = `${nameOnly} (${counter++})${ext}`;
-            } catch {
-                return name;
+    /** Ask for a name, flagging empty and taken names while the user types. */
+    private askForName(
+        folder: string,
+        prompt: string,
+        placeHolder?: string,
+        value?: string,
+        valueSelection?: [number, number]
+    ): Thenable<string | undefined> {
+        return vscode.window.showInputBox({
+            prompt,
+            placeHolder,
+            value,
+            valueSelection,
+            validateInput: input => {
+                const name = input.trim();
+                if (!name) {
+                    return 'A file or folder name must be provided.';
+                }
+                if (value !== undefined && /[\\/]/.test(name)) {
+                    return 'A name cannot contain / or \\.';
+                }
+                // A case-only rename is fine even where the file system ignores case.
+                const sameItem = value !== undefined && name.toLowerCase() === value.toLowerCase();
+                if (!sameItem && fs.existsSync(path.join(folder, name))) {
+                    return `A file or folder "${name}" already exists here. Choose a different name.`;
+                }
+                return undefined;
             }
-        }
+        }).then(input => input?.trim());
     }
 
     private async updateOrderOnCreate(folderPath: string, name: string): Promise<void> {
@@ -433,4 +592,38 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
         }
         await this.configManager.setOrderForFolder(folderPath, order.filter(n => n !== name));
     }
+}
+
+/**
+ * Move or rename through a workspace edit: unlike a raw file system rename,
+ * open editors follow the file and language servers can offer to update
+ * imports. Never overwrites.
+ */
+async function moveResource(source: vscode.Uri, destination: vscode.Uri): Promise<void> {
+    const edit = new vscode.WorkspaceEdit();
+    edit.renameFile(source, destination, { overwrite: false });
+    if (!await vscode.workspace.applyEdit(edit)) {
+        throw new Error(`could not move "${path.basename(source.fsPath)}" to ${destination.fsPath}`);
+    }
+}
+
+/** `name` if it is free in `folder`, else "name copy.ext", "name copy 2.ext", ... */
+function availableName(folder: string, name: string): string {
+    if (!fs.existsSync(path.join(folder, name))) {
+        return name;
+    }
+    const ext = path.extname(name);
+    const stem = ext ? name.slice(0, -ext.length) : name;
+    for (let counter = 1; ; counter++) {
+        const candidate = `${stem} copy${counter > 1 ? ' ' + counter : ''}${ext}`;
+        if (!fs.existsSync(path.join(folder, candidate))) {
+            return candidate;
+        }
+    }
+}
+
+/** True when `child` is `parent` itself or somewhere beneath it. */
+function isSameOrInside(child: string, parent: string): boolean {
+    const relative = path.relative(parent, child);
+    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }

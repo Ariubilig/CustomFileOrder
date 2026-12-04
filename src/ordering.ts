@@ -155,6 +155,67 @@ export function moveSelection(
 }
 
 /**
+ * Send every selected name to the top or bottom of the list, keeping the
+ * selection's relative order. Returns null when nothing would change.
+ */
+export function moveSelectionToEdge(
+    order: readonly string[],
+    selected: ReadonlySet<string>,
+    edge: 'top' | 'bottom'
+): string[] | null {
+    const picked = order.filter(name => selected.has(name));
+    const rest = order.filter(name => !selected.has(name));
+    const result = edge === 'top' ? [...picked, ...rest] : [...rest, ...picked];
+
+    return result.every((name, index) => name === order[index]) ? null : result;
+}
+
+/**
+ * Take `moving` out of the list and put it back as one block directly before
+ * or after `anchor`, keeping the block in the order it already has in the list.
+ * Names in `moving` that are not in the list are ignored. Returns null when the
+ * anchor is missing or is itself being moved, or when nothing would change.
+ */
+export function placeItems(
+    order: readonly string[],
+    moving: readonly string[],
+    anchor: string,
+    position: 'before' | 'after'
+): string[] | null {
+    const movingSet = new Set(moving);
+    if (movingSet.has(anchor) || !order.includes(anchor)) {
+        return null;
+    }
+
+    const block = order.filter(name => movingSet.has(name));
+    const rest = order.filter(name => !movingSet.has(name));
+    const anchorIndex = rest.indexOf(anchor);
+    rest.splice(position === 'before' ? anchorIndex : anchorIndex + 1, 0, ...block);
+
+    return rest.every((name, index) => name === order[index]) ? null : rest;
+}
+
+/**
+ * New modification times that make a list sort in the given order when sorted
+ * newest first, as the built-in Explorer does with `explorer.sortOrder:
+ * modified`. `current` holds the times in the desired order, top first.
+ *
+ * Times only ever move forward, so build tools that compare modification
+ * times may rebuild more but never skip a needed rebuild, and anything already
+ * in order is left alone. Each entry ends up at least `step` ms newer than the
+ * one below it when it has to be changed.
+ */
+export function planTimestamps(current: readonly number[], step: number): number[] {
+    const result = [...current];
+    for (let i = result.length - 2; i >= 0; i--) {
+        if (!(result[i] > result[i + 1])) {
+            result[i] = result[i + 1] + step;
+        }
+    }
+    return result;
+}
+
+/**
  * Move a single entry back to where default sorting would have put it, leaving
  * the rest of the custom order untouched.
  */

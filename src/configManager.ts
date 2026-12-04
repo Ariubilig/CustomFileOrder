@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
+import { compileExcludes, ExcludeMap, ExcludeRule } from './exclude';
 import { keyForFolder, migrateRules, RuleMap } from './ordering';
 
 export class ConfigManager {
     private static instance: ConfigManager;
     private configuration: vscode.WorkspaceConfiguration;
     private workspaceRoot: string = '';
+    private excludeRules: ExcludeRule[] | undefined;
 
     private constructor() {
         this.configuration = vscode.workspace.getConfiguration('customFileOrder');
@@ -56,6 +58,21 @@ export class ConfigManager {
 
     public refresh(): void {
         this.configuration = vscode.workspace.getConfiguration('customFileOrder');
+        this.excludeRules = undefined;
+    }
+
+    /**
+     * What the view hides: the user's `files.exclude` (unless turned off),
+     * overlaid with the extension's own `customFileOrder.exclude`.
+     */
+    public getExcludeRules(): ExcludeRule[] {
+        if (!this.excludeRules) {
+            const filesExclude = this.configuration.get<boolean>('useFilesExclude', true)
+                ? vscode.workspace.getConfiguration('files').get<ExcludeMap>('exclude')
+                : undefined;
+            this.excludeRules = compileExcludes(filesExclude, this.configuration.get<ExcludeMap>('exclude'));
+        }
+        return this.excludeRules;
     }
 
     public getAutoRefreshEnabled(): boolean {
@@ -64,6 +81,14 @@ export class ConfigManager {
 
     public getShowCustomOrderIndicator(): boolean {
         return this.configuration.get<boolean>('showCustomOrderIndicator', true);
+    }
+
+    public getDragToReorder(): boolean {
+        return this.configuration.get<boolean>('dragToReorder', false);
+    }
+
+    public getNativeExplorer(): boolean {
+        return this.configuration.get<boolean>('nativeExplorer', false);
     }
 
     public getDefaultFoldersFirst(): boolean {
@@ -81,5 +106,8 @@ export class ConfigManager {
 
     private async save(rules: RuleMap): Promise<void> {
         await this.configuration.update('rules', rules, vscode.ConfigurationTarget.Workspace);
+        // A WorkspaceConfiguration is a snapshot, so re-read it; otherwise the
+        // next write in the same operation would start from stale rules.
+        this.configuration = vscode.workspace.getConfiguration('customFileOrder');
     }
 }

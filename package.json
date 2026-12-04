@@ -1,8 +1,8 @@
 {
   "name": "custom-file-order",
   "displayName": "Custom File Order",
-  "description": "Custom file and folder ordering in explorer",
-  "version": "1.3.0",
+  "description": "Reorder files and folders in VS Code: drag and drop, keyboard shortcuts or glob rules, in its own view or the built-in Explorer",
+  "version": "1.4.0",
   "publisher": "RARI",
   "repository": {
     "type": "git",
@@ -18,7 +18,11 @@
     "file",
     "folder",
     "order",
+    "reorder",
     "sort",
+    "custom sort",
+    "manual sort",
+    "drag and drop",
     "explorer",
     "organization"
   ],
@@ -44,83 +48,150 @@
       {
         "command": "customFileOrder.refresh",
         "title": "Refresh",
+        "category": "Custom File Order",
         "icon": "$(refresh)"
       },
       {
         "command": "customFileOrder.openFile",
-        "title": "Open File"
+        "title": "Open File",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.revealInExplorer",
-        "title": "Reveal in File Explorer"
+        "title": "Reveal in File Explorer",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.revealInFinder",
+        "title": "Reveal in Finder",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.openContainingFolder",
+        "title": "Open Containing Folder",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.moveUp",
         "title": "Move Up",
+        "category": "Custom File Order",
         "icon": "$(arrow-up)"
       },
       {
         "command": "customFileOrder.moveDown",
         "title": "Move Down",
+        "category": "Custom File Order",
         "icon": "$(arrow-down)"
       },
       {
+        "command": "customFileOrder.moveToTop",
+        "title": "Move to Top",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.moveToBottom",
+        "title": "Move to Bottom",
+        "category": "Custom File Order"
+      },
+      {
         "command": "customFileOrder.resetOrder",
-        "title": "Reset to Default Order"
+        "title": "Reset to Default Order",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.restoreItem",
-        "title": "Restore Item Position"
+        "title": "Restore Item Position",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.newFile",
         "title": "New File",
+        "category": "Custom File Order",
         "icon": "$(new-file)"
       },
       {
         "command": "customFileOrder.newFolder",
         "title": "New Folder",
+        "category": "Custom File Order",
         "icon": "$(new-folder)"
       },
       {
         "command": "customFileOrder.openToSide",
-        "title": "Open to the Side"
+        "title": "Open to the Side",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.openInTerminal",
-        "title": "Open in Integrated Terminal"
+        "title": "Open in Integrated Terminal",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.copyRelativePath",
-        "title": "Copy Relative Path"
+        "title": "Copy Relative Path",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.rename",
-        "title": "Rename"
+        "title": "Rename",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.delete",
-        "title": "Delete"
+        "title": "Delete",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.duplicate",
-        "title": "Duplicate"
+        "title": "Duplicate",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.copy",
-        "title": "Copy"
+        "title": "Copy",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.cut",
-        "title": "Cut"
+        "title": "Cut",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.paste",
-        "title": "Paste"
+        "title": "Paste",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.pasteToRoot",
+        "title": "Paste",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.copyPath",
-        "title": "Copy Path"
+        "title": "Copy Path",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.toggleNativeExplorer",
+        "title": "Toggle Custom Order in Native Explorer",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.enableDragToReorder",
+        "title": "Turn On Drag to Reorder",
+        "category": "Custom File Order",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "customFileOrder.disableDragToReorder",
+        "title": "Turn Off Drag to Reorder",
+        "category": "Custom File Order",
+        "icon": "$(list-ordered)"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "customFileOrder.nativeMenu",
+        "label": "Custom Order"
       }
     ],
     "menus": {
@@ -141,14 +212,29 @@
           "group": "navigation@3"
         },
         {
+          "command": "customFileOrder.enableDragToReorder",
+          "when": "view == customFileOrder && !config.customFileOrder.dragToReorder",
+          "group": "navigation@4"
+        },
+        {
+          "command": "customFileOrder.disableDragToReorder",
+          "when": "view == customFileOrder && config.customFileOrder.dragToReorder",
+          "group": "navigation@4"
+        },
+        {
           "command": "customFileOrder.openInTerminal",
           "when": "view == customFileOrder",
           "group": "1_workspace@1"
         },
         {
-          "command": "customFileOrder.paste",
+          "command": "customFileOrder.pasteToRoot",
           "when": "view == customFileOrder && customFileOrder.hasClipboard",
           "group": "1_workspace@2"
+        },
+        {
+          "command": "customFileOrder.toggleNativeExplorer",
+          "when": "view == customFileOrder",
+          "group": "2_native@1"
         }
       ],
       "view/item/context": [
@@ -169,7 +255,17 @@
         },
         {
           "command": "customFileOrder.revealInExplorer",
-          "when": "view == customFileOrder",
+          "when": "view == customFileOrder && isWindows",
+          "group": "2_open@2"
+        },
+        {
+          "command": "customFileOrder.revealInFinder",
+          "when": "view == customFileOrder && isMac",
+          "group": "2_open@2"
+        },
+        {
+          "command": "customFileOrder.openContainingFolder",
+          "when": "view == customFileOrder && isLinux",
           "group": "2_open@2"
         },
         {
@@ -188,14 +284,24 @@
           "group": "3_reorder@2"
         },
         {
-          "command": "customFileOrder.restoreItem",
+          "command": "customFileOrder.moveToTop",
           "when": "view == customFileOrder",
           "group": "3_reorder@3"
         },
         {
-          "command": "customFileOrder.resetOrder",
+          "command": "customFileOrder.moveToBottom",
           "when": "view == customFileOrder",
           "group": "3_reorder@4"
+        },
+        {
+          "command": "customFileOrder.restoreItem",
+          "when": "view == customFileOrder",
+          "group": "3_reorder@5"
+        },
+        {
+          "command": "customFileOrder.resetOrder",
+          "when": "view == customFileOrder",
+          "group": "3_reorder@6"
         },
         {
           "command": "customFileOrder.cut",
@@ -252,11 +358,27 @@
           "when": "false"
         },
         {
+          "command": "customFileOrder.revealInFinder",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.openContainingFolder",
+          "when": "false"
+        },
+        {
           "command": "customFileOrder.moveUp",
           "when": "false"
         },
         {
           "command": "customFileOrder.moveDown",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.moveToTop",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.moveToBottom",
           "when": "false"
         },
         {
@@ -292,6 +414,10 @@
           "when": "false"
         },
         {
+          "command": "customFileOrder.pasteToRoot",
+          "when": "false"
+        },
+        {
           "command": "customFileOrder.copyPath",
           "when": "false"
         },
@@ -302,6 +428,47 @@
         {
           "command": "customFileOrder.openToSide",
           "when": "false"
+        },
+        {
+          "command": "customFileOrder.enableDragToReorder",
+          "when": "workspaceFolderCount > 0 && !config.customFileOrder.dragToReorder"
+        },
+        {
+          "command": "customFileOrder.disableDragToReorder",
+          "when": "workspaceFolderCount > 0 && config.customFileOrder.dragToReorder"
+        }
+      ],
+      "explorer/context": [
+        {
+          "submenu": "customFileOrder.nativeMenu",
+          "when": "config.customFileOrder.nativeExplorer",
+          "group": "8_customFileOrder"
+        }
+      ],
+      "customFileOrder.nativeMenu": [
+        {
+          "command": "customFileOrder.moveUp",
+          "group": "1_move@1"
+        },
+        {
+          "command": "customFileOrder.moveDown",
+          "group": "1_move@2"
+        },
+        {
+          "command": "customFileOrder.moveToTop",
+          "group": "1_move@3"
+        },
+        {
+          "command": "customFileOrder.moveToBottom",
+          "group": "1_move@4"
+        },
+        {
+          "command": "customFileOrder.restoreItem",
+          "group": "2_reset@1"
+        },
+        {
+          "command": "customFileOrder.resetOrder",
+          "group": "2_reset@2"
         }
       ]
     },
@@ -328,6 +495,44 @@
           "type": "boolean",
           "default": true,
           "description": "Show folders before files when no custom order is set"
+        },
+        "customFileOrder.useFilesExclude": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Hide whatever the `#files.exclude#` setting hides, the same way the built-in Explorer does."
+        },
+        "customFileOrder.exclude": {
+          "type": "object",
+          "default": {
+            "**/.git": true,
+            "**/node_modules": true
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "markdownDescription": "Glob patterns to hide from the Custom File Order view, on top of `#files.exclude#`. Same format as `#files.exclude#`: set a pattern to `false` to show something `#files.exclude#` hides. Entries a folder's order names explicitly are always shown."
+        },
+        "customFileOrder.nativeExplorer": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the custom order in the built-in Explorer too. VS Code cannot sort its Explorer for extensions, so this sets `#explorer.sortOrder#` to `modified` for the workspace and rewrites modification times of entries in folders that have a custom order (times only move forward, contents are never touched). Adds a **Custom Order** submenu to the Explorer's context menu."
+        },
+        "customFileOrder.dragToReorder": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "How dropping works in the Custom File Order view. Off: like the built-in Explorer, a drop moves items into the folder you drop on. On: dropping onto an item in the same folder reorders, taking that item's place. Toggle with `Shift+Alt+O` (`⇧⌥O` on Mac) or the button in the view's title bar."
         }
       }
     },
@@ -335,37 +540,64 @@
       {
         "command": "customFileOrder.moveUp",
         "key": "shift+alt+up",
-        "when": "focusedView == customFileOrder"
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.moveDown",
         "key": "shift+alt+down",
-        "when": "focusedView == customFileOrder"
+        "when": "focusedView == customFileOrder && !inputFocus"
+      },
+      {
+        "command": "customFileOrder.moveToTop",
+        "key": "shift+alt+home",
+        "mac": "shift+alt+cmd+up",
+        "when": "focusedView == customFileOrder && !inputFocus"
+      },
+      {
+        "command": "customFileOrder.moveToBottom",
+        "key": "shift+alt+end",
+        "mac": "shift+alt+cmd+down",
+        "when": "focusedView == customFileOrder && !inputFocus"
+      },
+      {
+        "command": "customFileOrder.enableDragToReorder",
+        "key": "shift+alt+o",
+        "when": "focusedView == customFileOrder && !inputFocus && !config.customFileOrder.dragToReorder"
+      },
+      {
+        "command": "customFileOrder.disableDragToReorder",
+        "key": "shift+alt+o",
+        "when": "focusedView == customFileOrder && !inputFocus && config.customFileOrder.dragToReorder"
       },
       {
         "command": "customFileOrder.rename",
         "key": "f2",
-        "when": "focusedView == customFileOrder"
+        "mac": "enter",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.delete",
         "key": "delete",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+backspace",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.copy",
         "key": "ctrl+c",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+c",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.cut",
         "key": "ctrl+x",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+x",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.paste",
         "key": "ctrl+v",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+v",
+        "when": "focusedView == customFileOrder && !inputFocus"
       }
     ]
   },
@@ -398,7 +630,7 @@
   "badges": [
     {
       "url": "https://img.shields.io/badge/VS%20Code-Extension-blue",
-      "href": "https://marketplace.visualstudio.com/items?itemName=your-publisher-name.custom-file-order",
+      "href": "https://marketplace.visualstudio.com/items?itemName=RARI.custom-file-order",
       "description": "VS Code Extension"
     }
   ]

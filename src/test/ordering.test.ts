@@ -7,6 +7,9 @@ import {
     matchesPattern,
     migrateRules,
     moveSelection,
+    moveSelectionToEdge,
+    placeItems,
+    planTimestamps,
     restoreToDefaultPosition,
     SortableEntry
 } from '../ordering';
@@ -127,6 +130,78 @@ suite('moveSelection', () => {
     test('does not mutate the input', () => {
         move(['a', 'b'], 1);
         assert.deepStrictEqual(order, ['a', 'b', 'c', 'd']);
+    });
+});
+
+suite('moveSelectionToEdge', () => {
+    const order = ['a', 'b', 'c', 'd'];
+    const move = (selected: string[], edge: 'top' | 'bottom') => moveSelectionToEdge(order, new Set(selected), edge);
+
+    test('sends a single entry to the top', () => {
+        assert.deepStrictEqual(move(['c'], 'top'), ['c', 'a', 'b', 'd']);
+    });
+
+    test('sends a split selection to the bottom in relative order', () => {
+        assert.deepStrictEqual(move(['d', 'a'], 'bottom'), ['b', 'c', 'a', 'd']);
+    });
+
+    test('returns null when already there', () => {
+        assert.strictEqual(move(['a', 'b'], 'top'), null);
+        assert.strictEqual(move(['d'], 'bottom'), null);
+        assert.strictEqual(move([], 'top'), null);
+    });
+});
+
+suite('placeItems', () => {
+    const order = ['a', 'b', 'c', 'd'];
+
+    test('places a block before the anchor', () => {
+        assert.deepStrictEqual(placeItems(order, ['d'], 'b', 'before'), ['a', 'd', 'b', 'c']);
+    });
+
+    test('places a block after the anchor', () => {
+        assert.deepStrictEqual(placeItems(order, ['a'], 'c', 'after'), ['b', 'c', 'a', 'd']);
+    });
+
+    test('keeps the block in list order, not the order given', () => {
+        assert.deepStrictEqual(placeItems(order, ['d', 'a'], 'c', 'before'), ['b', 'a', 'd', 'c']);
+    });
+
+    test('ignores moving names that are not in the list', () => {
+        assert.deepStrictEqual(placeItems(order, ['gone', 'd'], 'a', 'before'), ['d', 'a', 'b', 'c']);
+    });
+
+    test('returns null when the anchor is missing or moving', () => {
+        assert.strictEqual(placeItems(order, ['a'], 'gone', 'before'), null);
+        assert.strictEqual(placeItems(order, ['a', 'b'], 'b', 'after'), null);
+    });
+
+    test('returns null when nothing changes', () => {
+        assert.strictEqual(placeItems(order, ['a'], 'b', 'before'), null);
+        assert.strictEqual(placeItems(order, ['c'], 'b', 'after'), null);
+    });
+});
+
+suite('planTimestamps', () => {
+    test('leaves times that already sort newest first alone', () => {
+        assert.deepStrictEqual(planTimestamps([300, 200, 100], 10), [300, 200, 100]);
+    });
+
+    test('only moves times forward, from the bottom up', () => {
+        assert.deepStrictEqual(planTimestamps([100, 200, 300], 10), [320, 310, 300]);
+    });
+
+    test('breaks ties', () => {
+        assert.deepStrictEqual(planTimestamps([50, 50], 10), [60, 50]);
+    });
+
+    test('keeps an entry that is already newer than the one below', () => {
+        assert.deepStrictEqual(planTimestamps([1000, 100, 200], 10), [1000, 210, 200]);
+    });
+
+    test('handles empty and single lists', () => {
+        assert.deepStrictEqual(planTimestamps([], 10), []);
+        assert.deepStrictEqual(planTimestamps([5], 10), [5]);
     });
 });
 
