@@ -1,8 +1,8 @@
 {
   "name": "custom-file-order",
   "displayName": "Custom File Order",
-  "description": "Custom file and folder ordering in explorer",
-  "version": "1.3.0",
+  "description": "Reorder files and folders in VS Code: drag and drop, keyboard shortcuts or glob rules, in its own view or the built-in Explorer",
+  "version": "1.4.0",
   "publisher": "RARI",
   "repository": {
     "type": "git",
@@ -18,7 +18,11 @@
     "file",
     "folder",
     "order",
+    "reorder",
     "sort",
+    "custom sort",
+    "manual sort",
+    "drag and drop",
     "explorer",
     "organization"
   ],
