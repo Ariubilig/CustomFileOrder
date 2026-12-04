@@ -69,8 +69,9 @@ These apply while the **Custom File Order** view has focus. Plain arrow keys nav
 | `Delete` | Delete |
 | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | Cut / Copy / Paste |
 
-Cut and paste performs a move, so nothing is copied and deleted behind your back. Paste only
-appears once something has been cut or copied.
+Cut and paste is a move, exactly like dragging, so nothing is copied and deleted behind your back
+and nothing is ever overwritten; a copy pasted next to its original is named `name copy.ext`.
+Paste only appears once something has been cut or copied.
 
 ### Acting on the workspace root
 

@@ -59,6 +59,7 @@ suite('Tree provider', () => {
     });
 
     teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         const config = ConfigManager.getInstance();
         await config.resetOrderForFolder(scratch);
         await config.resetOrderForFolder(path.join(scratch, 'box'));
@@ -168,4 +169,42 @@ suite('Tree provider', () => {
         assert.ok(!shown.includes('node_modules'), 'node_modules should be hidden');
     });
 
+    test('cut and paste moves like a drag', async () => {
+        provider.cutItems([await item('dnd/a.txt')]);
+        await provider.pasteInto(await item('dnd/box'));
+
+        assert.ok(fs.existsSync(path.join(scratch, 'box', 'a.txt')));
+        assert.ok(!fs.existsSync(path.join(scratch, 'a.txt')));
+    });
+
+    test('copy and paste beside the original names it "copy"', async () => {
+        provider.copyItems([await item('dnd/a.txt')]);
+        await provider.pasteInto(await item('dnd/b.txt'));
+        await provider.pasteInto(await item('dnd/b.txt'));
+
+        assert.deepStrictEqual(await names('dnd'), ['box', 'a copy 2.txt', 'a copy.txt', 'a.txt', 'b.txt', 'c.txt']);
+    });
+
+    test('a folder is never pasted into itself', async () => {
+        provider.copyItems([await item('dnd/box')]);
+        await provider.pasteInto(await item('dnd/box'));
+
+        assert.deepStrictEqual(fs.readdirSync(path.join(scratch, 'box')), []);
+    });
+
+    test('renaming keeps the item in its place', async () => {
+        await provider.moveItemsToEdge([await item('dnd/c.txt')], 'top');
+        await provider.renameTo(await item('dnd/c.txt'), 'z.txt');
+
+        assert.deepStrictEqual(await names('dnd'), ['z.txt', 'box', 'a.txt', 'b.txt']);
+    });
+
+    test('a new file under a new subfolder adds the subfolder to the order', async () => {
+        await provider.moveItemsToEdge([await item('dnd/c.txt')], 'top');
+        await provider.createEntry(scratch, 'sub/new.txt', 'file');
+
+        assert.ok(fs.existsSync(path.join(scratch, 'sub', 'new.txt')));
+        const order = ConfigManager.getInstance().getOrderForFolder(scratch);
+        assert.ok(order.includes('sub') && !order.includes('sub/new.txt'), `order was ${order.join(', ')}`);
+    });
 });
