@@ -113,8 +113,9 @@ Times only ever move forward and file contents are never touched, so build tools
 modification times may rebuild more, but never skip a change. Tools that sync or back up by
 modification time may re-upload those files. VS Code asks before turning the mode on.
 
-Limits of the Explorer itself: in this mode it always lists folders before files, and folders
-*without* a custom order sort by date modified rather than by name. Keyboard shortcuts only work
+**Reset to Default Order** puts a folder back in name order, and it stays that way as files
+change. Limits of the Explorer itself: in this mode it always lists folders before files, and
+folders that never had a custom order sort by date modified rather than by name. Keyboard shortcuts only work
 in the Custom File Order view, because VS Code does not tell extensions which Explorer item a key
 was pressed on; use the right-click menu in the Explorer.
 

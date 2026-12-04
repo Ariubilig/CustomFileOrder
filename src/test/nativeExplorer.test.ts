@@ -73,6 +73,50 @@ suite('Native Explorer sync', () => {
         }
     });
 
+    /** Run a command the way the Explorer's context menu does: the URI plus the selection. */
+    const fromExplorerMenu = (command: string, name: string) => {
+        const uri = vscode.Uri.file(path.join(scratch, name));
+        return vscode.commands.executeCommand(`customFileOrder.${command}`, uri, [uri]);
+    };
+
+    test('Explorer menu: Restore Item Position puts the item back', async () => {
+        const sync = new NativeExplorerSync(root, new MemoryMemento(), config);
+        await fromExplorerMenu('moveToTop', 'c.txt');
+        await sync.syncAll();
+        assert.deepStrictEqual(explorerOrder(scratch), ['one', 'two', 'c.txt', 'a.txt', 'b.txt']);
+
+        await fromExplorerMenu('restoreItem', 'c.txt');
+        await sync.syncAll();
+        assert.deepStrictEqual(explorerOrder(scratch), ['one', 'two', 'a.txt', 'b.txt', 'c.txt']);
+    });
+
+    test('Explorer menu: Reset to Default Order shows the folder sorted by name again', async () => {
+        const sync = new NativeExplorerSync(root, new MemoryMemento(), config);
+        await fromExplorerMenu('moveToTop', 'c.txt');
+        await sync.syncAll();
+
+        await fromExplorerMenu('resetOrder', 'c.txt');
+        await sync.syncAll();
+        assert.deepStrictEqual(config.getOrderForFolder(scratch), []);
+        assert.deepStrictEqual(explorerOrder(scratch), ['one', 'two', 'a.txt', 'b.txt', 'c.txt']);
+
+        // Saving a file makes it the newest; the folder still keeps name order.
+        fs.writeFileSync(path.join(scratch, 'c.txt'), 'saved');
+        await sync.syncFolder(scratch);
+        assert.deepStrictEqual(explorerOrder(scratch), ['one', 'two', 'a.txt', 'b.txt', 'c.txt']);
+    });
+
+    test('stopping forgets which folders were arranged', async () => {
+        const state = new MemoryMemento();
+        const sync = new NativeExplorerSync(root, state, config);
+        await config.setOrderForFolder(scratch, ['c.txt']);
+        await sync.syncAll();
+        assert.ok(state.keys().length > 0);
+
+        await sync.stop();
+        assert.deepStrictEqual(state.keys(), []);
+    });
+
     test('rewrites times so the Explorer shows the custom order', async () => {
         await config.setOrderForFolder(scratch, ['b.txt', 'one', 'a.txt']);
         const sync = new NativeExplorerSync(root, new MemoryMemento(), config);
