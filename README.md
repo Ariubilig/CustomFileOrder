@@ -4,26 +4,45 @@ Take control of your file explorer! This lightweight VS Code extension allows yo
 
 Make your important files stand out by moving them to the top, regardless of their alphabetical order.
 
-![Usage](images/usage.gif)
+![Dragging src to the bottom and README.md to the top of the Custom File Order view](images/hero.gif)
 
 ## Features
 
-- **Drag & Drop**: Drag items into folders just like the built-in Explorer. Press
-  `Shift+Alt+O` (`⇧⌥O` on Mac) to switch to **drag to reorder**, where dropping onto a sibling
-  takes its place.
-- **Manual Ordering**: Move any file or folder Up or Down, or straight to the Top or Bottom,
-  from the context menu or with the keyboard.
-- **Multi-Select Moves**: Select several items and they move together as a block, keeping their
-  relative order.
-- **Smart Sorting**: Keeps your projects organized exactly how you want them, with digit-aware
-  names so `file2` sorts before `file10`.
+### Drag & Drop
+
+Drag items into folders just like the built-in Explorer. Press `Shift+Alt+O` (`⇧⌥O` on Mac), or
+click the list button in the view's title bar, to switch to **drag to reorder**: dropping onto a
+sibling then takes its place, as in the clip above.
+
+### Move Up, Down, to the Top or Bottom
+
+Move any file or folder one step up or down, or straight to the top or bottom, from the
+right-click menu or with the [keyboard](#keyboard-shortcuts).
+
+![Moving vite.config.ts to the top and back to the bottom with the keyboard](images/move-to-top-bottom.gif)
+
+### Multi-Select Moves
+
+Select several items and they move together as a block, keeping their relative order.
+
+![Moving App.tsx and main.tsx up and down together with the keyboard](images/multi-select.gif)
+
+### Works in the Built-in Explorer Too
+
+Optional: turn on `customFileOrder.nativeExplorer` and the same order shows in VS Code's own
+Explorer, with a **Custom Order** right-click menu there. See
+[Native Explorer mode](#native-explorer-mode).
+
+![The Custom Order menu in VS Code's built-in Explorer moving tests above src](images/native-explorer.gif)
+
+### More
+
 - **Reset & Restore**:
   - **Restore Item Position**: Reset a single file to its default alphabetical position within your custom list.
   - **Reset to Default Order**: Clear all custom ordering for a folder to revert to standard VS Code sorting.
+- **Smart Sorting**: Keeps your projects organized exactly how you want them, with digit-aware
+  names so `file2` sorts before `file10`.
 - **Folder Rules**: Global "Folders First" support to match your VS Code settings.
-- **Works in the built-in Explorer too** (optional): turn on `customFileOrder.nativeExplorer`
-  and the same order shows in VS Code's own Explorer, with a **Custom Order** right-click menu
-  there. See [Native Explorer mode](#native-explorer-mode).
 - **Respects `files.exclude`**: The view hides what the Explorer hides, plus anything in
   `customFileOrder.exclude`.
 - **Familiar Context Menu and Keys**: New File, New Folder, Open to the Side, Reveal in File

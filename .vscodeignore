@@ -9,3 +9,5 @@ src/**
 **/*.map
 **/*.ts
 out/test/**
+# README demos: the Marketplace loads them from GitHub, so they need not ship in the package
+images/*.gif
