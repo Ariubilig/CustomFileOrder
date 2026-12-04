@@ -87,6 +87,10 @@ export class ConfigManager {
         return this.configuration.get<boolean>('dragToReorder', false);
     }
 
+    public getNativeExplorer(): boolean {
+        return this.configuration.get<boolean>('nativeExplorer', false);
+    }
+
     public getDefaultFoldersFirst(): boolean {
         return this.configuration.get<boolean>('defaultFoldersFirst', true);
     }

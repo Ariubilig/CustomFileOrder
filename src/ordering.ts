@@ -196,6 +196,26 @@ export function placeItems(
 }
 
 /**
+ * New modification times that make a list sort in the given order when sorted
+ * newest first, as the built-in Explorer does with `explorer.sortOrder:
+ * modified`. `current` holds the times in the desired order, top first.
+ *
+ * Times only ever move forward, so build tools that compare modification
+ * times may rebuild more but never skip a needed rebuild, and anything already
+ * in order is left alone. Each entry ends up at least `step` ms newer than the
+ * one below it when it has to be changed.
+ */
+export function planTimestamps(current: readonly number[], step: number): number[] {
+    const result = [...current];
+    for (let i = result.length - 2; i >= 0; i--) {
+        if (!(result[i] > result[i + 1])) {
+            result[i] = result[i + 1] + step;
+        }
+    }
+    return result;
+}
+
+/**
  * Move a single entry back to where default sorting would have put it, leaving
  * the rest of the custom order untouched.
  */

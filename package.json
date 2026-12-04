@@ -131,6 +131,11 @@
         "title": "Copy Path"
       },
       {
+        "command": "customFileOrder.toggleNativeExplorer",
+        "title": "Toggle Custom Order in Native Explorer",
+        "category": "Custom File Order"
+      },
+      {
         "command": "customFileOrder.enableDragToReorder",
         "title": "Turn On Drag to Reorder",
         "category": "Custom File Order",
@@ -141,6 +146,12 @@
         "title": "Turn Off Drag to Reorder",
         "category": "Custom File Order",
         "icon": "$(list-ordered)"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "customFileOrder.nativeMenu",
+        "label": "Custom Order"
       }
     ],
     "menus": {
@@ -179,6 +190,11 @@
           "command": "customFileOrder.paste",
           "when": "view == customFileOrder && customFileOrder.hasClipboard",
           "group": "1_workspace@2"
+        },
+        {
+          "command": "customFileOrder.toggleNativeExplorer",
+          "when": "view == customFileOrder",
+          "group": "2_native@1"
         }
       ],
       "view/item/context": [
@@ -359,6 +375,39 @@
           "command": "customFileOrder.disableDragToReorder",
           "when": "workspaceFolderCount > 0 && config.customFileOrder.dragToReorder"
         }
+      ],
+      "explorer/context": [
+        {
+          "submenu": "customFileOrder.nativeMenu",
+          "when": "config.customFileOrder.nativeExplorer",
+          "group": "8_customFileOrder"
+        }
+      ],
+      "customFileOrder.nativeMenu": [
+        {
+          "command": "customFileOrder.moveUp",
+          "group": "1_move@1"
+        },
+        {
+          "command": "customFileOrder.moveDown",
+          "group": "1_move@2"
+        },
+        {
+          "command": "customFileOrder.moveToTop",
+          "group": "1_move@3"
+        },
+        {
+          "command": "customFileOrder.moveToBottom",
+          "group": "1_move@4"
+        },
+        {
+          "command": "customFileOrder.restoreItem",
+          "group": "2_reset@1"
+        },
+        {
+          "command": "customFileOrder.resetOrder",
+          "group": "2_reset@2"
+        }
       ]
     },
     "configuration": {
@@ -412,6 +461,11 @@
             ]
           },
           "markdownDescription": "Glob patterns to hide from the Custom File Order view, on top of `#files.exclude#`. Same format as `#files.exclude#`: set a pattern to `false` to show something `#files.exclude#` hides. Entries a folder's order names explicitly are always shown."
+        },
+        "customFileOrder.nativeExplorer": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the custom order in the built-in Explorer too. VS Code cannot sort its Explorer for extensions, so this sets `#explorer.sortOrder#` to `modified` for the workspace and rewrites modification times of entries in folders that have a custom order (times only move forward, contents are never touched). Adds a **Custom Order** submenu to the Explorer's context menu."
         },
         "customFileOrder.dragToReorder": {
           "type": "boolean",

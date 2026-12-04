@@ -9,6 +9,7 @@ import {
     moveSelection,
     moveSelectionToEdge,
     placeItems,
+    planTimestamps,
     restoreToDefaultPosition,
     SortableEntry
 } from '../ordering';
@@ -178,6 +179,29 @@ suite('placeItems', () => {
     test('returns null when nothing changes', () => {
         assert.strictEqual(placeItems(order, ['a'], 'b', 'before'), null);
         assert.strictEqual(placeItems(order, ['c'], 'b', 'after'), null);
+    });
+});
+
+suite('planTimestamps', () => {
+    test('leaves times that already sort newest first alone', () => {
+        assert.deepStrictEqual(planTimestamps([300, 200, 100], 10), [300, 200, 100]);
+    });
+
+    test('only moves times forward, from the bottom up', () => {
+        assert.deepStrictEqual(planTimestamps([100, 200, 300], 10), [320, 310, 300]);
+    });
+
+    test('breaks ties', () => {
+        assert.deepStrictEqual(planTimestamps([50, 50], 10), [60, 50]);
+    });
+
+    test('keeps an entry that is already newer than the one below', () => {
+        assert.deepStrictEqual(planTimestamps([1000, 100, 200], 10), [1000, 210, 200]);
+    });
+
+    test('handles empty and single lists', () => {
+        assert.deepStrictEqual(planTimestamps([], 10), []);
+        assert.deepStrictEqual(planTimestamps([5], 10), [5]);
     });
 });
 

@@ -25,6 +25,8 @@ suite('Extension Test Suite', () => {
             ...Object.values(contributes.menus as Record<string, any[]>)
                 .flat()
                 .map((entry: any) => entry.command)
+                // Submenu entries point at a submenu, not a command.
+                .filter((command: string | undefined) => command !== undefined)
         ];
 
         for (const command of referenced) {

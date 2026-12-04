@@ -1,7 +1,11 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as path from 'path';
 import { CustomFileOrderProvider } from './treeProvider';
 import { ConfigManager } from './configManager';
 import { CustomFileOrderDragAndDrop } from './dragAndDrop';
+import { FileItem } from './models/fileItem';
+import { NativeExplorerSync } from './nativeExplorer';
 
 /** Collapses bursts of file system events into a single tree refresh. */
 const REFRESH_DEBOUNCE_MS = 300;
@@ -27,8 +31,16 @@ export function activate(context: vscode.ExtensionContext) {
         dragAndDropController: new CustomFileOrderDragAndDrop(provider)
     });
 
-    /** The items a command should act on: the clicked item, or the selection. */
-    const targets = (item?: any): any[] => {
+    /**
+     * The items a command should act on. From the built-in Explorer that is
+     * the clicked URI or the Explorer's selection; from this view, the
+     * clicked item or the view's selection.
+     */
+    const targets = (item?: any, selected?: any): any[] => {
+        if (item instanceof vscode.Uri) {
+            const uris: vscode.Uri[] = Array.isArray(selected) && selected.length > 0 ? selected : [item];
+            return uris.map(itemForUri).filter((entry): entry is FileItem => !!entry);
+        }
         if (treeView.selection.length > 1) {
             return [...treeView.selection];
         }
@@ -52,36 +64,37 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Register new commands. A keyboard shortcut passes no item, so these fall
     // back to the view's selection via targets().
-    const moveUpCommand = vscode.commands.registerCommand('customFileOrder.moveUp', async (item?: any) => {
-        await provider.moveItems(targets(item), -1);
+    const moveUpCommand = vscode.commands.registerCommand('customFileOrder.moveUp', async (item?: any, selected?: any) => {
+        await provider.moveItems(targets(item, selected), -1);
     });
 
-    const moveDownCommand = vscode.commands.registerCommand('customFileOrder.moveDown', async (item?: any) => {
-        await provider.moveItems(targets(item), 1);
+    const moveDownCommand = vscode.commands.registerCommand('customFileOrder.moveDown', async (item?: any, selected?: any) => {
+        await provider.moveItems(targets(item, selected), 1);
     });
 
-    const moveToTopCommand = vscode.commands.registerCommand('customFileOrder.moveToTop', async (item?: any) => {
-        await provider.moveItemsToEdge(targets(item), 'top');
+    const moveToTopCommand = vscode.commands.registerCommand('customFileOrder.moveToTop', async (item?: any, selected?: any) => {
+        await provider.moveItemsToEdge(targets(item, selected), 'top');
     });
 
-    const moveToBottomCommand = vscode.commands.registerCommand('customFileOrder.moveToBottom', async (item?: any) => {
-        await provider.moveItemsToEdge(targets(item), 'bottom');
+    const moveToBottomCommand = vscode.commands.registerCommand('customFileOrder.moveToBottom', async (item?: any, selected?: any) => {
+        await provider.moveItemsToEdge(targets(item, selected), 'bottom');
     });
 
     const resetOrderCommand = vscode.commands.registerCommand('customFileOrder.resetOrder', async (item: any) => {
         // Always use parentPath to reset the list containing the item.
         // If item is undefined (command palette), default to workspace root.
-        const targetPath = item ? (item.parentPath || workspaceRoot) : workspaceRoot;
+        const target = targets(item)[0];
+        const targetPath = target ? (target.parentPath || workspaceRoot) : workspaceRoot;
 
         await configManager.resetOrderForFolder(targetPath);
         provider.refresh();
     });
 
     const restoreItemCommand = vscode.commands.registerCommand('customFileOrder.restoreItem', async (item: any) => {
-        if (!item) {
-            return;
+        const target = item ? targets(item)[0] : undefined;
+        if (target) {
+            await provider.restoreItemPosition(target);
         }
-        await provider.restoreItemPosition(item);
     });
 
     // Drag to reorder: off, drops move things like the Explorer; on, drops
@@ -108,6 +121,57 @@ export function activate(context: vscode.ExtensionContext) {
     const disableDragCommand = vscode.commands.registerCommand('customFileOrder.disableDragToReorder', () =>
         setDragToReorder(false)
     );
+
+    // Showing the order in the built-in Explorer.
+    const nativeSync = new NativeExplorerSync(workspaceRoot, context.workspaceState, configManager);
+
+    const toggleNativeCommand = vscode.commands.registerCommand('customFileOrder.toggleNativeExplorer', async () => {
+        await vscode.workspace.getConfiguration('customFileOrder').update(
+            'nativeExplorer',
+            !configManager.getNativeExplorer(),
+            vscode.ConfigurationTarget.Workspace
+        );
+    });
+
+    /** Start or stop following the setting, asking once before anything is rewritten. */
+    const applyNativeSetting = async (askFirst: boolean) => {
+        configManager.refresh();
+        if (!configManager.getNativeExplorer()) {
+            if (nativeSync.isRunning) {
+                await nativeSync.stop();
+                vscode.window.setStatusBarMessage('Custom order is no longer applied to the Explorer', 3000);
+            }
+            return;
+        }
+        if (nativeSync.isRunning) {
+            return;
+        }
+
+        if (askFirst) {
+            const choice = await vscode.window.showWarningMessage(
+                'Show your custom order in the built-in Explorer?',
+                {
+                    modal: true,
+                    detail: 'VS Code cannot sort its Explorer for extensions, so this sets "Explorer: Sort Order" ' +
+                        'to "modified" for this workspace and rewrites the modification times of entries in ' +
+                        'folders that have a custom order. Times only ever move forward; file contents are never ' +
+                        'touched. Tools that watch modification times may rebuild or re-sync those files.\n\n' +
+                        'Folders without a custom order will sort by date modified. Turning this off restores ' +
+                        'your previous sort order.'
+                },
+                'Enable'
+            );
+            if (choice !== 'Enable') {
+                await vscode.workspace.getConfiguration('customFileOrder').update(
+                    'nativeExplorer', false, vscode.ConfigurationTarget.Workspace
+                );
+                return;
+            }
+        }
+
+        await nativeSync.start();
+        vscode.window.setStatusBarMessage('Custom order is now applied to the Explorer', 3000);
+    };
 
     // File operation commands
     const newFileCommand = vscode.commands.registerCommand('customFileOrder.newFile', (item?: any) => {
@@ -167,6 +231,11 @@ export function activate(context: vscode.ExtensionContext) {
             provider.refresh();
             showDragMode();
         }
+        if (e.affectsConfiguration('customFileOrder.nativeExplorer')) {
+            void applyNativeSetting(true);
+        } else if (e.affectsConfiguration('customFileOrder.rules') && nativeSync.isRunning) {
+            void nativeSync.syncAll();
+        }
     });
 
     // Watch for file system changes. Content edits are ignored because they
@@ -207,6 +276,8 @@ export function activate(context: vscode.ExtensionContext) {
         moveToBottomCommand,
         enableDragCommand,
         disableDragCommand,
+        toggleNativeCommand,
+        nativeSync,
         resetOrderCommand,
         restoreItemCommand,
         newFileCommand,
@@ -232,7 +303,25 @@ export function activate(context: vscode.ExtensionContext) {
         if (changed) {
             provider.refresh();
         }
+        // Already agreed to when it was switched on.
+        return applyNativeSetting(false);
     });
 }
 
 export function deactivate() {}
+
+/** A tree item standing in for a resource picked in the built-in Explorer. */
+function itemForUri(uri: vscode.Uri): FileItem | undefined {
+    try {
+        const isDirectory = fs.statSync(uri.fsPath).isDirectory();
+        return new FileItem(
+            path.basename(uri.fsPath),
+            uri.fsPath,
+            isDirectory ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
+            isDirectory,
+            path.dirname(uri.fsPath)
+        );
+    } catch {
+        return undefined;
+    }
+}

@@ -21,6 +21,9 @@ Make your important files stand out by moving them to the top, regardless of the
   - **Restore Item Position**: Reset a single file to its default alphabetical position within your custom list.
   - **Reset to Default Order**: Clear all custom ordering for a folder to revert to standard VS Code sorting.
 - **Folder Rules**: Global "Folders First" support to match your VS Code settings.
+- **Works in the built-in Explorer too** (optional): turn on `customFileOrder.nativeExplorer`
+  and the same order shows in VS Code's own Explorer, with a **Custom Order** right-click menu
+  there. See [Native Explorer mode](#native-explorer-mode).
 - **Respects `files.exclude`**: The view hides what the Explorer hides, plus anything in
   `customFileOrder.exclude`.
 - **Familiar Context Menu**: New File, New Folder, Open to the Side, Reveal in File Explorer,
@@ -78,6 +81,39 @@ view's toolbar instead: **New File** and **New Folder** are icons in the view he
 **Open in Integrated Terminal** and **Paste** are in its `...` menu. All four act on the
 workspace root.
 
+## Native Explorer mode
+
+Prefer VS Code's own Explorer? Run **Custom File Order: Toggle Custom Order in Native Explorer**
+from the Command Palette (or the `...` menu of the Custom File Order view), or set
+`customFileOrder.nativeExplorer` to `true`. Your folders then show in the custom order in the
+built-in Explorer, and right-clicking there offers **Custom Order → Move Up / Move Down / Move to
+Top / Move to Bottom / Restore Item Position / Reset to Default Order**.
+
+Both views read the same `customFileOrder.rules`, so anything you reorder in one shows up in the
+other, and you can switch back any time.
+
+**How it works, and what it changes.** VS Code has no API for extensions to sort its Explorer,
+so this mode:
+
+- sets `explorer.sortOrder` to `modified` (newest first) for the workspace, and puts your
+  previous value back when you turn the mode off;
+- rewrites the *modification times* of entries in folders that have a custom order, so that
+  newest-first matches your order, and keeps them that way as files are saved, added or
+  removed.
+
+Times only ever move forward and file contents are never touched, so build tools that compare
+modification times may rebuild more, but never skip a change. Tools that sync or back up by
+modification time may re-upload those files. VS Code asks before turning the mode on.
+
+Limits of the Explorer itself: in this mode it always lists folders before files, and folders
+*without* a custom order sort by date modified rather than by name. Keyboard shortcuts only work
+in the Custom File Order view, because VS Code does not tell extensions which Explorer item a key
+was pressed on; use the right-click menu in the Explorer.
+
+Turn the mode off before uninstalling the extension, so your previous sort order comes back. If
+you only use the built-in Explorer, you can hide the Custom File Order view by right-clicking
+its header.
+
 ## Configuration
 
 Ordering is stored in your workspace settings under `customFileOrder.rules`. Each key is a
@@ -99,6 +135,7 @@ can be exact names or globs, and anything you do not list is appended in the def
 | `customFileOrder.showCustomOrderIndicator` | `true` | Label folders that carry their own ordering rule. |
 | `customFileOrder.enableAutoRefresh` | `true` | Refresh the view when files are created or deleted. |
 | `customFileOrder.dragToReorder` | `false` | Dropping onto a sibling reorders instead of moving into folders. Toggle with `Shift+Alt+O`. |
+| `customFileOrder.nativeExplorer` | `false` | Also show the custom order in the built-in Explorer (see above). |
 | `customFileOrder.useFilesExclude` | `true` | Hide whatever `files.exclude` hides, as the Explorer does. |
 | `customFileOrder.exclude` | `.git`, `node_modules` | More globs to hide, in the `files.exclude` format. Set one to `false` to show something `files.exclude` hides. |
 

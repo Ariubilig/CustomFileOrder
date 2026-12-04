@@ -21,6 +21,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   during a drop, so this is a mode rather than a modifier key.
 - **Move to Top / Move to Bottom**, in the context menu and on `Shift+Alt+Home` /
   `Shift+Alt+End`, for one item or a whole selection.
+- **Native Explorer mode** (`customFileOrder.nativeExplorer`, or the *Toggle Custom Order in
+  Native Explorer* command). The custom order also shows in VS Code's built-in Explorer, which
+  gains a **Custom Order** context submenu with Move Up/Down/Top/Bottom, Restore and Reset. VS
+  Code cannot sort its Explorer for extensions, so the mode sets `explorer.sortOrder` to
+  `modified` for the workspace and keeps modification times in ordered folders matching the
+  order. Times only move forward and contents are never touched; VS Code asks before enabling
+  it, and turning it off restores the previous sort order. Both views share the same rules.
 - `customFileOrder.useFilesExclude` and `customFileOrder.exclude` settings.
 
 ### Changed
