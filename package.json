@@ -328,6 +328,34 @@
           "type": "boolean",
           "default": true,
           "description": "Show folders before files when no custom order is set"
+        },
+        "customFileOrder.useFilesExclude": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Hide whatever the `#files.exclude#` setting hides, the same way the built-in Explorer does."
+        },
+        "customFileOrder.exclude": {
+          "type": "object",
+          "default": {
+            "**/.git": true,
+            "**/node_modules": true
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "markdownDescription": "Glob patterns to hide from the Custom File Order view, on top of `#files.exclude#`. Same format as `#files.exclude#`: set a pattern to `false` to show something `#files.exclude#` hides. Entries a folder's order names explicitly are always shown."
         }
       }
     },

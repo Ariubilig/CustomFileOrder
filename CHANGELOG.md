@@ -6,6 +6,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [1.4.0]
 
+### Added
+
+- `customFileOrder.useFilesExclude` and `customFileOrder.exclude` settings.
+
+### Changed
+
+- **The view now hides what `files.exclude` hides**, instead of a built-in list. Dot folders
+  such as `.github` and `.husky` used to be hidden no matter what and now show up, and so do
+  `dist`, `build` and `out`, as in the Explorer. `.git` and `node_modules` stay hidden by
+  default through `customFileOrder.exclude`.
+
 ### Fixed
 
 - Two ordering changes in one operation (such as cut and paste across folders) could undo each

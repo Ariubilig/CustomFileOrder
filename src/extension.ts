@@ -127,7 +127,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Watch for configuration changes
     const configWatcher = vscode.workspace.onDidChangeConfiguration((e: vscode.ConfigurationChangeEvent) => {
-        if (e.affectsConfiguration('customFileOrder')) {
+        // files.exclude decides what the view hides, so it counts too.
+        if (e.affectsConfiguration('customFileOrder') || e.affectsConfiguration('files.exclude')) {
             provider.refresh();
         }
     });

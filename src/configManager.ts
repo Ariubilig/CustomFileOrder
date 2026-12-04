@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
+import { compileExcludes, ExcludeMap, ExcludeRule } from './exclude';
 import { keyForFolder, migrateRules, RuleMap } from './ordering';
 
 export class ConfigManager {
     private static instance: ConfigManager;
     private configuration: vscode.WorkspaceConfiguration;
     private workspaceRoot: string = '';
+    private excludeRules: ExcludeRule[] | undefined;
 
     private constructor() {
         this.configuration = vscode.workspace.getConfiguration('customFileOrder');
@@ -56,6 +58,21 @@ export class ConfigManager {
 
     public refresh(): void {
         this.configuration = vscode.workspace.getConfiguration('customFileOrder');
+        this.excludeRules = undefined;
+    }
+
+    /**
+     * What the view hides: the user's `files.exclude` (unless turned off),
+     * overlaid with the extension's own `customFileOrder.exclude`.
+     */
+    public getExcludeRules(): ExcludeRule[] {
+        if (!this.excludeRules) {
+            const filesExclude = this.configuration.get<boolean>('useFilesExclude', true)
+                ? vscode.workspace.getConfiguration('files').get<ExcludeMap>('exclude')
+                : undefined;
+            this.excludeRules = compileExcludes(filesExclude, this.configuration.get<ExcludeMap>('exclude'));
+        }
+        return this.excludeRules;
     }
 
     public getAutoRefreshEnabled(): boolean {

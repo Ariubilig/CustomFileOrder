@@ -3,13 +3,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { FileItem } from './models/fileItem';
 import { ConfigManager } from './configManager';
-import { applyOrder, moveSelection, restoreToDefaultPosition } from './ordering';
-
-/** Dot-entries worth showing; everything else starting with `.` stays hidden. */
-const ALLOWED_HIDDEN = ['.vscode', '.env', '.gitignore', '.gitattributes', '.prettierrc', '.eslintrc'];
-
-/** Generated output folders, shown only when explicitly ordered. */
-const GENERATED_FOLDERS = ['dist', 'build', 'out', '.next', '.nuxt'];
+import { isExcluded } from './exclude';
+import {
+    applyOrder,
+    moveSelection,
+    restoreToDefaultPosition,
+    toPosix
+} from './ordering';
 
 /** Drives the `when` clause that hides Paste while the clipboard is empty. */
 const CLIPBOARD_CONTEXT = 'customFileOrder.hasClipboard';
@@ -48,8 +48,10 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
 
         try {
             const customOrder = this.configManager.getOrderForFolder(folderPath);
-            const entries = fs.readdirSync(folderPath, { withFileTypes: true })
-                .filter((entry: fs.Dirent) => this.isVisible(entry, folderPath, customOrder))
+            const dirents = fs.readdirSync(folderPath, { withFileTypes: true });
+            const siblings = new Set(dirents.map((entry: fs.Dirent) => entry.name));
+            const entries = dirents
+                .filter((entry: fs.Dirent) => this.isVisible(entry.name, folderPath, customOrder, siblings))
                 .map((entry: fs.Dirent) => ({ name: entry.name, isDirectory: entry.isDirectory() }));
 
             const ordered = applyOrder(entries, customOrder, this.configManager.getDefaultFoldersFirst());
@@ -79,17 +81,16 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
         }
     }
 
-    private isVisible(entry: fs.Dirent, folderPath: string, customOrder: string[]): boolean {
-        if (entry.name.startsWith('.')) {
-            return ALLOWED_HIDDEN.some(allowed => entry.name.startsWith(allowed));
+    /**
+     * Hidden entries follow `files.exclude` and `customFileOrder.exclude`, but
+     * anything a folder's rule names explicitly is always shown.
+     */
+    private isVisible(name: string, folderPath: string, customOrder: string[], siblings: ReadonlySet<string>): boolean {
+        if (customOrder.includes(name)) {
+            return true;
         }
-        if (entry.name === 'node_modules' && folderPath === this.workspaceRoot) {
-            return customOrder.includes(entry.name);
-        }
-        if (GENERATED_FOLDERS.includes(entry.name)) {
-            return customOrder.includes(entry.name);
-        }
-        return true;
+        const relative = toPosix(path.relative(this.workspaceRoot, path.join(folderPath, name)));
+        return !isExcluded(relative, this.configManager.getExcludeRules(), sibling => siblings.has(sibling));
     }
 
     /**

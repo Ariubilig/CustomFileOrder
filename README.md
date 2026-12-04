@@ -18,6 +18,8 @@ Make your important files stand out by moving them to the top, regardless of the
   - **Restore Item Position**: Reset a single file to its default alphabetical position within your custom list.
   - **Reset to Default Order**: Clear all custom ordering for a folder to revert to standard VS Code sorting.
 - **Folder Rules**: Global "Folders First" support to match your VS Code settings.
+- **Respects `files.exclude`**: The view hides what the Explorer hides, plus anything in
+  `customFileOrder.exclude`.
 - **Familiar Context Menu**: New File, New Folder, Open to the Side, Reveal in File Explorer,
   Open in Integrated Terminal, Cut/Copy/Paste, Copy Path, Copy Relative Path, Rename, Duplicate
   and Delete — on both files and folders, like the built-in Explorer.
@@ -78,6 +80,10 @@ can be exact names or globs, and anything you do not list is appended in the def
 | `customFileOrder.defaultFoldersFirst` | `true` | Show folders before files where no custom order applies. |
 | `customFileOrder.showCustomOrderIndicator` | `true` | Label folders that carry their own ordering rule. |
 | `customFileOrder.enableAutoRefresh` | `true` | Refresh the view when files are created or deleted. |
+| `customFileOrder.useFilesExclude` | `true` | Hide whatever `files.exclude` hides, as the Explorer does. |
+| `customFileOrder.exclude` | `.git`, `node_modules` | More globs to hide, in the `files.exclude` format. Set one to `false` to show something `files.exclude` hides. |
+
+Anything a folder's `order` names explicitly is always shown, even if a pattern would hide it.
 
 ## License
 
