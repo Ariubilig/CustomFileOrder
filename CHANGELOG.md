@@ -29,6 +29,11 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   order. Times only move forward and contents are never touched; VS Code asks before enabling
   it, and turning it off restores the previous sort order. Both views share the same rules.
 - `customFileOrder.useFilesExclude` and `customFileOrder.exclude` settings.
+- **Mac shortcuts** matching the built-in Explorer: `⌘C` / `⌘X` / `⌘V`, `⌘⌫` to delete,
+  `Enter` to rename, and `⇧⌥⌘↑` / `⇧⌥⌘↓` for Move to Top / Bottom, since Mac laptops have no
+  Home or End keys.
+- **Reveal in Finder** on Mac and **Open Containing Folder** on Linux, in place of "Reveal in
+  File Explorer".
 - New files open in the editor, and New File accepts a path such as `lib/util.ts`, creating
   the folders on the way.
 - Name prompts flag empty or taken names while you type, and Rename selects the name without
@@ -41,7 +46,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   overwrites or renames; a name that is taken is skipped with a warning.
 - A copy pasted next to its original is named `name copy.ext`, as with Duplicate, instead of
   `name (1).ext`.
+- `Ctrl+V` / `⌘V` pastes into the selected folder, like the Explorer, instead of always the
+  workspace root. The title bar's Paste still targets the root.
 - The delete confirmation says where items go (Recycle Bin or Trash) and lists them.
+- Command Palette entries are prefixed with "Custom File Order:".
 - **The view now hides what `files.exclude` hides**, instead of a built-in list. Dot folders
   such as `.github` and `.husky` used to be hidden no matter what and now show up, and so do
   `dist`, `build` and `out`, as in the Explorer. `.git` and `node_modules` stay hidden by
@@ -51,6 +59,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Two ordering changes in one operation (such as cut and paste across folders) could undo each
   other, because the second one started from settings read before the first was saved.
+- **No shortcut fires while you type in the view's find box.** Before, `Delete` or `Ctrl+V`
+  pressed there could act on the selected files.
+- Copy, Cut, Paste, Delete and Rename shortcuts did nothing on Mac, where they were bound to
+  Windows keys only.
 - New File with a subfolder in its name recorded `sub/file` in the folder's order instead of
   `sub`.
 - The compiled tests are no longer shipped inside the extension package.

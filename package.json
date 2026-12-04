@@ -44,91 +44,127 @@
       {
         "command": "customFileOrder.refresh",
         "title": "Refresh",
+        "category": "Custom File Order",
         "icon": "$(refresh)"
       },
       {
         "command": "customFileOrder.openFile",
-        "title": "Open File"
+        "title": "Open File",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.revealInExplorer",
-        "title": "Reveal in File Explorer"
+        "title": "Reveal in File Explorer",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.revealInFinder",
+        "title": "Reveal in Finder",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.openContainingFolder",
+        "title": "Open Containing Folder",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.moveUp",
         "title": "Move Up",
+        "category": "Custom File Order",
         "icon": "$(arrow-up)"
       },
       {
         "command": "customFileOrder.moveDown",
         "title": "Move Down",
+        "category": "Custom File Order",
         "icon": "$(arrow-down)"
       },
       {
         "command": "customFileOrder.moveToTop",
-        "title": "Move to Top"
+        "title": "Move to Top",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.moveToBottom",
-        "title": "Move to Bottom"
+        "title": "Move to Bottom",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.resetOrder",
-        "title": "Reset to Default Order"
+        "title": "Reset to Default Order",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.restoreItem",
-        "title": "Restore Item Position"
+        "title": "Restore Item Position",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.newFile",
         "title": "New File",
+        "category": "Custom File Order",
         "icon": "$(new-file)"
       },
       {
         "command": "customFileOrder.newFolder",
         "title": "New Folder",
+        "category": "Custom File Order",
         "icon": "$(new-folder)"
       },
       {
         "command": "customFileOrder.openToSide",
-        "title": "Open to the Side"
+        "title": "Open to the Side",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.openInTerminal",
-        "title": "Open in Integrated Terminal"
+        "title": "Open in Integrated Terminal",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.copyRelativePath",
-        "title": "Copy Relative Path"
+        "title": "Copy Relative Path",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.rename",
-        "title": "Rename"
+        "title": "Rename",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.delete",
-        "title": "Delete"
+        "title": "Delete",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.duplicate",
-        "title": "Duplicate"
+        "title": "Duplicate",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.copy",
-        "title": "Copy"
+        "title": "Copy",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.cut",
-        "title": "Cut"
+        "title": "Cut",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.paste",
-        "title": "Paste"
+        "title": "Paste",
+        "category": "Custom File Order"
+      },
+      {
+        "command": "customFileOrder.pasteToRoot",
+        "title": "Paste",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.copyPath",
-        "title": "Copy Path"
+        "title": "Copy Path",
+        "category": "Custom File Order"
       },
       {
         "command": "customFileOrder.toggleNativeExplorer",
@@ -187,7 +223,7 @@
           "group": "1_workspace@1"
         },
         {
-          "command": "customFileOrder.paste",
+          "command": "customFileOrder.pasteToRoot",
           "when": "view == customFileOrder && customFileOrder.hasClipboard",
           "group": "1_workspace@2"
         },
@@ -215,7 +251,17 @@
         },
         {
           "command": "customFileOrder.revealInExplorer",
-          "when": "view == customFileOrder",
+          "when": "view == customFileOrder && isWindows",
+          "group": "2_open@2"
+        },
+        {
+          "command": "customFileOrder.revealInFinder",
+          "when": "view == customFileOrder && isMac",
+          "group": "2_open@2"
+        },
+        {
+          "command": "customFileOrder.openContainingFolder",
+          "when": "view == customFileOrder && isLinux",
           "group": "2_open@2"
         },
         {
@@ -308,6 +354,14 @@
           "when": "false"
         },
         {
+          "command": "customFileOrder.revealInFinder",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.openContainingFolder",
+          "when": "false"
+        },
+        {
           "command": "customFileOrder.moveUp",
           "when": "false"
         },
@@ -353,6 +407,10 @@
         },
         {
           "command": "customFileOrder.paste",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.pasteToRoot",
           "when": "false"
         },
         {
@@ -478,57 +536,64 @@
       {
         "command": "customFileOrder.moveUp",
         "key": "shift+alt+up",
-        "when": "focusedView == customFileOrder"
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.moveDown",
         "key": "shift+alt+down",
-        "when": "focusedView == customFileOrder"
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.moveToTop",
         "key": "shift+alt+home",
-        "when": "focusedView == customFileOrder"
+        "mac": "shift+alt+cmd+up",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.moveToBottom",
         "key": "shift+alt+end",
-        "when": "focusedView == customFileOrder"
+        "mac": "shift+alt+cmd+down",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.enableDragToReorder",
         "key": "shift+alt+o",
-        "when": "focusedView == customFileOrder && !config.customFileOrder.dragToReorder"
+        "when": "focusedView == customFileOrder && !inputFocus && !config.customFileOrder.dragToReorder"
       },
       {
         "command": "customFileOrder.disableDragToReorder",
         "key": "shift+alt+o",
-        "when": "focusedView == customFileOrder && config.customFileOrder.dragToReorder"
+        "when": "focusedView == customFileOrder && !inputFocus && config.customFileOrder.dragToReorder"
       },
       {
         "command": "customFileOrder.rename",
         "key": "f2",
-        "when": "focusedView == customFileOrder"
+        "mac": "enter",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.delete",
         "key": "delete",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+backspace",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.copy",
         "key": "ctrl+c",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+c",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.cut",
         "key": "ctrl+x",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+x",
+        "when": "focusedView == customFileOrder && !inputFocus"
       },
       {
         "command": "customFileOrder.paste",
         "key": "ctrl+v",
-        "when": "focusedView == customFileOrder"
+        "mac": "cmd+v",
+        "when": "focusedView == customFileOrder && !inputFocus"
       }
     ]
   },

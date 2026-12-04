@@ -26,9 +26,10 @@ Make your important files stand out by moving them to the top, regardless of the
   there. See [Native Explorer mode](#native-explorer-mode).
 - **Respects `files.exclude`**: The view hides what the Explorer hides, plus anything in
   `customFileOrder.exclude`.
-- **Familiar Context Menu**: New File, New Folder, Open to the Side, Reveal in File Explorer,
-  Open in Integrated Terminal, Cut/Copy/Paste, Copy Path, Copy Relative Path, Rename, Duplicate
-  and Delete — on both files and folders, like the built-in Explorer.
+- **Familiar Context Menu and Keys**: New File, New Folder, Open to the Side, Reveal in File
+  Explorer (Finder on Mac), Open in Integrated Terminal, Cut/Copy/Paste, Copy Path, Copy Relative
+  Path, Rename, Duplicate and Delete — on both files and folders, with the same shortcuts as the
+  built-in Explorer on Windows, Mac and Linux.
 
 ## Usage
 
@@ -58,20 +59,26 @@ Make your important files stand out by moving them to the top, regardless of the
 
 ## Keyboard Shortcuts
 
-These apply while the **Custom File Order** view has focus. Plain arrow keys navigate as usual.
+These work while the **Custom File Order** view has focus, but never while you are typing in
+its find box. Plain arrow keys navigate as usual.
 
-| Shortcut | Action |
-| --- | --- |
-| `Shift+Alt+Up` / `Shift+Alt+Down` | Move the selected item(s) up or down |
-| `Shift+Alt+Home` / `Shift+Alt+End` | Move the selected item(s) to the top or bottom |
-| `Shift+Alt+O` | Turn drag to reorder on or off |
-| `F2` | Rename |
-| `Delete` | Delete |
-| `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | Cut / Copy / Paste |
+| Action | Windows / Linux | Mac |
+| --- | --- | --- |
+| Move the selected item(s) up / down | `Shift+Alt+↑` / `Shift+Alt+↓` | `⇧⌥↑` / `⇧⌥↓` |
+| Move the selected item(s) to the top / bottom | `Shift+Alt+Home` / `Shift+Alt+End` | `⇧⌥⌘↑` / `⇧⌥⌘↓` |
+| Turn drag to reorder on / off | `Shift+Alt+O` | `⇧⌥O` |
+| Rename | `F2` | `Enter` |
+| Delete (to the Recycle Bin / Trash) | `Delete` | `⌘⌫` |
+| Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘X` / `⌘C` / `⌘V` |
 
-Cut and paste is a move, exactly like dragging, so nothing is copied and deleted behind your back
-and nothing is ever overwritten; a copy pasted next to its original is named `name copy.ext`.
-Paste only appears once something has been cut or copied.
+As in Finder and VS Code's own Explorer, `Enter` renames on a Mac; open a file with `⌘↓` or a
+click. Every shortcut can be changed under **Keyboard Shortcuts** by searching for
+"Custom File Order".
+
+Paste goes into the selected folder, or the selected file's folder. Cut and paste is a move,
+exactly like dragging, so nothing is copied and deleted behind your back and nothing is ever
+overwritten; a copy pasted next to its original is named `name copy.ext`. Paste only appears
+once something has been cut or copied.
 
 ### Acting on the workspace root
 

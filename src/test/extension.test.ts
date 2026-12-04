@@ -16,6 +16,17 @@ suite('Extension Test Suite', () => {
         assert.ok(Array.isArray(keybindings) && keybindings.length > 0);
     });
 
+    test('no shortcut fires while typing, and each has a Mac equivalent where it needs one', () => {
+        for (const binding of extension!.packageJSON.contributes.keybindings) {
+            // Typing in the view's find box must never copy, paste or delete files.
+            assert.ok(binding.when.includes('!inputFocus'), `${binding.key} can fire while typing`);
+            // Ctrl shortcuts are Cmd on a Mac, and Mac laptops have no Delete, Home, End or easy F2.
+            if (/ctrl\+|\b(delete|home|end|f2)\b/.test(binding.key)) {
+                assert.ok(binding.mac && !binding.mac.includes('ctrl'), `${binding.key} has no Mac equivalent`);
+            }
+        }
+    });
+
     test('every contributed keybinding and menu points at a real command', () => {
         const contributes = extension!.packageJSON.contributes;
         const declared = new Set<string>(contributes.commands.map((command: any) => command.command));
