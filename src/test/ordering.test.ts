@@ -8,6 +8,7 @@ import {
     migrateRules,
     moveSelection,
     moveSelectionToEdge,
+    placeItems,
     restoreToDefaultPosition,
     SortableEntry
 } from '../ordering';
@@ -147,6 +148,36 @@ suite('moveSelectionToEdge', () => {
         assert.strictEqual(move(['a', 'b'], 'top'), null);
         assert.strictEqual(move(['d'], 'bottom'), null);
         assert.strictEqual(move([], 'top'), null);
+    });
+});
+
+suite('placeItems', () => {
+    const order = ['a', 'b', 'c', 'd'];
+
+    test('places a block before the anchor', () => {
+        assert.deepStrictEqual(placeItems(order, ['d'], 'b', 'before'), ['a', 'd', 'b', 'c']);
+    });
+
+    test('places a block after the anchor', () => {
+        assert.deepStrictEqual(placeItems(order, ['a'], 'c', 'after'), ['b', 'c', 'a', 'd']);
+    });
+
+    test('keeps the block in list order, not the order given', () => {
+        assert.deepStrictEqual(placeItems(order, ['d', 'a'], 'c', 'before'), ['b', 'a', 'd', 'c']);
+    });
+
+    test('ignores moving names that are not in the list', () => {
+        assert.deepStrictEqual(placeItems(order, ['gone', 'd'], 'a', 'before'), ['d', 'a', 'b', 'c']);
+    });
+
+    test('returns null when the anchor is missing or moving', () => {
+        assert.strictEqual(placeItems(order, ['a'], 'gone', 'before'), null);
+        assert.strictEqual(placeItems(order, ['a', 'b'], 'b', 'after'), null);
+    });
+
+    test('returns null when nothing changes', () => {
+        assert.strictEqual(placeItems(order, ['a'], 'b', 'before'), null);
+        assert.strictEqual(placeItems(order, ['c'], 'b', 'after'), null);
     });
 });
 

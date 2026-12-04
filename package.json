@@ -129,6 +129,18 @@
       {
         "command": "customFileOrder.copyPath",
         "title": "Copy Path"
+      },
+      {
+        "command": "customFileOrder.enableDragToReorder",
+        "title": "Turn On Drag to Reorder",
+        "category": "Custom File Order",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "customFileOrder.disableDragToReorder",
+        "title": "Turn Off Drag to Reorder",
+        "category": "Custom File Order",
+        "icon": "$(list-ordered)"
       }
     ],
     "menus": {
@@ -147,6 +159,16 @@
           "command": "customFileOrder.refresh",
           "when": "view == customFileOrder",
           "group": "navigation@3"
+        },
+        {
+          "command": "customFileOrder.enableDragToReorder",
+          "when": "view == customFileOrder && !config.customFileOrder.dragToReorder",
+          "group": "navigation@4"
+        },
+        {
+          "command": "customFileOrder.disableDragToReorder",
+          "when": "view == customFileOrder && config.customFileOrder.dragToReorder",
+          "group": "navigation@4"
         },
         {
           "command": "customFileOrder.openInTerminal",
@@ -328,6 +350,14 @@
         {
           "command": "customFileOrder.openToSide",
           "when": "false"
+        },
+        {
+          "command": "customFileOrder.enableDragToReorder",
+          "when": "workspaceFolderCount > 0 && !config.customFileOrder.dragToReorder"
+        },
+        {
+          "command": "customFileOrder.disableDragToReorder",
+          "when": "workspaceFolderCount > 0 && config.customFileOrder.dragToReorder"
         }
       ]
     },
@@ -382,6 +412,11 @@
             ]
           },
           "markdownDescription": "Glob patterns to hide from the Custom File Order view, on top of `#files.exclude#`. Same format as `#files.exclude#`: set a pattern to `false` to show something `#files.exclude#` hides. Entries a folder's order names explicitly are always shown."
+        },
+        "customFileOrder.dragToReorder": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "How dropping works in the Custom File Order view. Off: like the built-in Explorer, a drop moves items into the folder you drop on. On: dropping onto an item in the same folder reorders, taking that item's place. Toggle with `Shift+Alt+O` (`⇧⌥O` on Mac) or the button in the view's title bar."
         }
       }
     },
@@ -405,6 +440,16 @@
         "command": "customFileOrder.moveToBottom",
         "key": "shift+alt+end",
         "when": "focusedView == customFileOrder"
+      },
+      {
+        "command": "customFileOrder.enableDragToReorder",
+        "key": "shift+alt+o",
+        "when": "focusedView == customFileOrder && !config.customFileOrder.dragToReorder"
+      },
+      {
+        "command": "customFileOrder.disableDragToReorder",
+        "key": "shift+alt+o",
+        "when": "focusedView == customFileOrder && config.customFileOrder.dragToReorder"
       },
       {
         "command": "customFileOrder.rename",

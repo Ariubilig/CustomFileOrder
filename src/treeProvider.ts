@@ -8,6 +8,7 @@ import {
     applyOrder,
     moveSelection,
     moveSelectionToEdge,
+    placeItems,
     restoreToDefaultPosition,
     toPosix
 } from './ordering';
@@ -158,6 +159,130 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
         } catch (error) {
             vscode.window.showErrorMessage(`Error moving item: ${error}`);
         }
+    }
+
+    /**
+     * Handle a drag and drop inside the view.
+     *
+     * By default a drop works like the built-in Explorer: onto a folder moves
+     * into it, onto a file moves into that file's folder, onto empty space
+     * moves to the workspace root. Nothing is reordered.
+     *
+     * With `reorder` (the "drag to reorder" mode):
+     * - Onto an item in the same folder: reorder, taking the target's place
+     *   (after it when dragging down, before it when dragging up).
+     * - Onto a folder from elsewhere: move into that folder.
+     * - Onto a file from elsewhere: move into that file's folder, just before it.
+     * - Onto empty space: move to the workspace root, or to the bottom of it
+     *   for items already there.
+     */
+    async dropItems(
+        items: readonly FileItem[],
+        target: FileItem | undefined,
+        reorder: boolean = this.configManager.getDragToReorder()
+    ): Promise<void> {
+        const dragged = items.filter(item => item.filePath !== target?.filePath);
+        if (dragged.length === 0) {
+            return;
+        }
+
+        const intoFolder = !!target && target.isDirectory &&
+            (!reorder || dragged.some(item => item.parentPath !== target.parentPath));
+        const destFolder = !target
+            ? this.workspaceRoot
+            : intoFolder ? target.filePath : (target.parentPath || this.workspaceRoot);
+        const anchor = reorder && target && !intoFolder ? target.fileName : undefined;
+
+        const valid = this.withoutSelfNesting(dragged, destFolder);
+        if (valid.length === 0) {
+            return;
+        }
+
+        const local = valid.filter(item => item.parentPath === destFolder);
+        const incoming = valid.filter(item => item.parentPath !== destFolder);
+
+        try {
+            const before = this.getFilesAndFolders(destFolder).map(item => item.fileName);
+
+            // Dragging a block downwards past its target lands after it.
+            const position: 'before' | 'after' = anchor && incoming.length === 0 &&
+                before.indexOf(local[0].fileName) < before.indexOf(anchor) ? 'after' : 'before';
+
+            const arrived = await this.moveIntoFolder(incoming, destFolder);
+            const moved = [...local, ...arrived];
+            if (moved.length === 0) {
+                return;
+            }
+            const names = moved.map(item => item.fileName);
+
+            let newOrder: string[] | null = null;
+            const current = this.getFilesAndFolders(destFolder).map(item => item.fileName);
+            if (anchor) {
+                newOrder = placeItems(current, names, anchor, position);
+            } else if (reorder && !target && arrived.length === 0) {
+                newOrder = moveSelectionToEdge(current, new Set(names), 'bottom');
+            }
+            // Otherwise the items arrived without a position: moveIntoFolder
+            // already appended them to any existing rule.
+
+            if (newOrder) {
+                await this.configManager.setOrderForFolder(destFolder, newOrder);
+            }
+            this.refresh();
+
+            if (newOrder || arrived.length > 0) {
+                vscode.window.setStatusBarMessage(`Moved ${this.describe(moved)}`, 1500);
+            }
+        } catch (error) {
+            this.refresh();
+            vscode.window.showErrorMessage(`Failed to move: ${error}`);
+        }
+    }
+
+    /**
+     * Move items into another folder, carrying their names across the two
+     * folders' rules. Items whose name is already taken there are skipped
+     * rather than overwritten. Returns the items as they are now.
+     */
+    private async moveIntoFolder(items: readonly FileItem[], destFolder: string): Promise<FileItem[]> {
+        const arrived: FileItem[] = [];
+        const clashes: string[] = [];
+
+        for (const item of items) {
+            const sourceFolder = item.parentPath || this.workspaceRoot;
+            const destPath = path.join(destFolder, item.fileName);
+            if (fs.existsSync(destPath)) {
+                clashes.push(item.fileName);
+                continue;
+            }
+
+            await moveResource(item.resourceUri!, vscode.Uri.file(destPath));
+            await this.updateOrderOnDelete(sourceFolder, item.fileName);
+            await this.updateOrderOnCreate(destFolder, item.fileName);
+            arrived.push(new FileItem(
+                item.fileName,
+                destPath,
+                item.collapsibleState ?? vscode.TreeItemCollapsibleState.None,
+                item.isDirectory,
+                destFolder
+            ));
+        }
+
+        if (clashes.length > 0) {
+            vscode.window.showWarningMessage(
+                `Not moved, the destination already has ${clashes.map(name => `"${name}"`).join(', ')}.`
+            );
+        }
+        return arrived;
+    }
+
+    /** Drop folders that would end up inside themselves, saying so once. */
+    private withoutSelfNesting(items: readonly FileItem[], destFolder: string): FileItem[] {
+        const valid = items.filter(item => !(item.isDirectory && isSameOrInside(destFolder, item.filePath)));
+        if (valid.length < items.length) {
+            vscode.window.showWarningMessage('A folder cannot be moved into itself.');
+        }
+        return valid;
     }
 
     private describe(items: readonly FileItem[]): string {
@@ -454,4 +579,23 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
         }
         await this.configManager.setOrderForFolder(folderPath, order.filter(n => n !== name));
     }
+}
+
+/**
+ * Move or rename through a workspace edit: unlike a raw file system rename,
+ * open editors follow the file and language servers can offer to update
+ * imports. Never overwrites.
+ */
+async function moveResource(source: vscode.Uri, destination: vscode.Uri): Promise<void> {
+    const edit = new vscode.WorkspaceEdit();
+    edit.renameFile(source, destination, { overwrite: false });
+    if (!await vscode.workspace.applyEdit(edit)) {
+        throw new Error(`could not move "${path.basename(source.fsPath)}" to ${destination.fsPath}`);
+    }
+}
+
+/** True when `child` is `parent` itself or somewhere beneath it. */
+function isSameOrInside(child: string, parent: string): boolean {
+    const relative = path.relative(parent, child);
+    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }

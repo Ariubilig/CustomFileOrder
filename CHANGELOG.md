@@ -8,6 +8,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Drag and drop.** By default it works like the built-in Explorer: drop onto a folder to move
+  items into it, onto a file to move them into its folder, or onto empty space to move them to
+  the workspace root. Moves update both folders' ordering rules, let open editors follow the
+  file and let language servers offer to update imports; a name that is already taken is
+  skipped rather than overwritten. Dragged items can also be dropped into an editor to open
+  them.
+- **Drag to reorder** mode, toggled with `Shift+Alt+O` or the title bar button and shown in
+  the view's header. Dropping onto a sibling then takes its place (dragging down lands after
+  it, dragging up before it), a multi-selection moves as one block, and dropping onto a file
+  elsewhere moves items in just above it. VS Code does not tell extensions which keys are held
+  during a drop, so this is a mode rather than a modifier key.
 - **Move to Top / Move to Bottom**, in the context menu and on `Shift+Alt+Home` /
   `Shift+Alt+End`, for one item or a whole selection.
 - `customFileOrder.useFilesExclude` and `customFileOrder.exclude` settings.

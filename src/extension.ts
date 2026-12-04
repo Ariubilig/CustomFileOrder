@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { CustomFileOrderProvider } from './treeProvider';
 import { ConfigManager } from './configManager';
+import { CustomFileOrderDragAndDrop } from './dragAndDrop';
 
 /** Collapses bursts of file system events into a single tree refresh. */
 const REFRESH_DEBOUNCE_MS = 300;
@@ -22,7 +23,8 @@ export function activate(context: vscode.ExtensionContext) {
     const treeView = vscode.window.createTreeView('customFileOrder', {
         treeDataProvider: provider,
         showCollapseAll: true,
-        canSelectMany: true
+        canSelectMany: true,
+        dragAndDropController: new CustomFileOrderDragAndDrop(provider)
     });
 
     /** The items a command should act on: the clicked item, or the selection. */
@@ -82,6 +84,31 @@ export function activate(context: vscode.ExtensionContext) {
         await provider.restoreItemPosition(item);
     });
 
+    // Drag to reorder: off, drops move things like the Explorer; on, drops
+    // reorder. VS Code does not tell a drop which keys are held, so this is a
+    // mode with a shortcut rather than a modifier on the drag itself.
+    const showDragMode = () => {
+        treeView.description = configManager.getDragToReorder() ? 'Drag to reorder' : undefined;
+    };
+    showDragMode();
+
+    const setDragToReorder = async (on: boolean) => {
+        await vscode.workspace.getConfiguration('customFileOrder').update(
+            'dragToReorder', on, vscode.ConfigurationTarget.Global
+        );
+        vscode.window.setStatusBarMessage(
+            on ? 'Drag to reorder: on, drop onto a sibling to take its place'
+                : 'Drag to reorder: off, drops move items like the Explorer',
+            3000
+        );
+    };
+    const enableDragCommand = vscode.commands.registerCommand('customFileOrder.enableDragToReorder', () =>
+        setDragToReorder(true)
+    );
+    const disableDragCommand = vscode.commands.registerCommand('customFileOrder.disableDragToReorder', () =>
+        setDragToReorder(false)
+    );
+
     // File operation commands
     const newFileCommand = vscode.commands.registerCommand('customFileOrder.newFile', (item?: any) => {
         provider.createFile(item);
@@ -138,6 +165,7 @@ export function activate(context: vscode.ExtensionContext) {
         // files.exclude decides what the view hides, so it counts too.
         if (e.affectsConfiguration('customFileOrder') || e.affectsConfiguration('files.exclude')) {
             provider.refresh();
+            showDragMode();
         }
     });
 
@@ -177,6 +205,8 @@ export function activate(context: vscode.ExtensionContext) {
         moveDownCommand,
         moveToTopCommand,
         moveToBottomCommand,
+        enableDragCommand,
+        disableDragCommand,
         resetOrderCommand,
         restoreItemCommand,
         newFileCommand,

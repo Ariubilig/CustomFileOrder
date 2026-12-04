@@ -171,6 +171,31 @@ export function moveSelectionToEdge(
 }
 
 /**
+ * Take `moving` out of the list and put it back as one block directly before
+ * or after `anchor`, keeping the block in the order it already has in the list.
+ * Names in `moving` that are not in the list are ignored. Returns null when the
+ * anchor is missing or is itself being moved, or when nothing would change.
+ */
+export function placeItems(
+    order: readonly string[],
+    moving: readonly string[],
+    anchor: string,
+    position: 'before' | 'after'
+): string[] | null {
+    const movingSet = new Set(moving);
+    if (movingSet.has(anchor) || !order.includes(anchor)) {
+        return null;
+    }
+
+    const block = order.filter(name => movingSet.has(name));
+    const rest = order.filter(name => !movingSet.has(name));
+    const anchorIndex = rest.indexOf(anchor);
+    rest.splice(position === 'before' ? anchorIndex : anchorIndex + 1, 0, ...block);
+
+    return rest.every((name, index) => name === order[index]) ? null : rest;
+}
+
+/**
  * Move a single entry back to where default sorting would have put it, leaving
  * the rest of the custom order untouched.
  */
