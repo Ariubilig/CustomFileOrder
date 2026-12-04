@@ -26,7 +26,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   gains a **Custom Order** context submenu with Move Up/Down/Top/Bottom, Restore and Reset. VS
   Code cannot sort its Explorer for extensions, so the mode sets `explorer.sortOrder` to
   `modified` for the workspace and keeps modification times in ordered folders matching the
-  order. Times only move forward and contents are never touched; VS Code asks before enabling
+  order; a folder whose order is reset goes back to name order. Times only move forward and contents are never touched; VS Code asks before enabling
   it, and turning it off restores the previous sort order. Both views share the same rules.
 - `customFileOrder.useFilesExclude` and `customFileOrder.exclude` settings.
 - **Mac shortcuts** matching the built-in Explorer: `⌘C` / `⌘X` / `⌘V`, `⌘⌫` to delete,

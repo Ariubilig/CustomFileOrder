@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ConfigManager } from './configManager';
-import { applyOrder, planTimestamps, ROOT_KEY } from './ordering';
+import { applyOrder, keyForFolder, planTimestamps, ROOT_KEY } from './ordering';
 
 /** Gap between neighbouring entries when a time has to change, in ms. */
 const STAMP_STEP_MS = 10;
@@ -12,6 +12,13 @@ const SYNC_DEBOUNCE_MS = 300;
 
 /** Where the workspace's own `explorer.sortOrder` is kept while we override it. */
 const SAVED_SORT_ORDER_KEY = 'customFileOrder.savedExplorerSortOrder';
+
+/**
+ * Folders whose times this mode has arranged, as rule keys. A folder stays on
+ * the list after its rule is reset, so it is put back in name order instead of
+ * keeping the stale custom order its times still describe.
+ */
+const MANAGED_FOLDERS_KEY = 'customFileOrder.nativeManagedFolders';
 
 /** Marks a saved value of "not set at workspace level". */
 const UNSET = '__unset__';
@@ -82,12 +89,14 @@ export class NativeExplorerSync implements vscode.Disposable {
             );
             await this.state.update(SAVED_SORT_ORDER_KEY, undefined);
         }
+        await this.state.update(MANAGED_FOLDERS_KEY, undefined);
     }
 
-    /** Bring every folder that has a rule into order. */
+    /** Bring every folder that has a rule, or had one, into order. */
     async syncAll(): Promise<void> {
+        const keys = new Set([...Object.keys(this.config.getOrderRules()), ...this.managedFolders()]);
         let changed = false;
-        for (const key of Object.keys(this.config.getOrderRules())) {
+        for (const key of keys) {
             const folder = key === ROOT_KEY ? this.workspaceRoot : path.join(this.workspaceRoot, key);
             changed = (await this.syncFolder(folder)) || changed;
         }
@@ -97,14 +106,25 @@ export class NativeExplorerSync implements vscode.Disposable {
     }
 
     /**
-     * Rewrite times in one folder so newest-first matches its rule. Folders
-     * and files are planned separately because the Explorer always lists
-     * folders first in this mode. Returns true when anything was written.
+     * Rewrite times in one folder so newest-first matches its rule, or name
+     * order once its rule has been reset. Folders and files are planned
+     * separately because the Explorer always lists folders first in this
+     * mode. Returns true when anything was written.
      */
     async syncFolder(folder: string): Promise<boolean> {
-        const order = this.config.getOrderForFolder(folder);
-        if (order.length === 0 || !fs.existsSync(folder)) {
+        if (!fs.existsSync(folder)) {
             return false;
+        }
+
+        const order = this.config.getOrderForFolder(folder);
+        const key = keyForFolder(this.workspaceRoot, folder);
+        const managed = this.managedFolders();
+        if (order.length === 0 && !managed.includes(key)) {
+            // Never arranged here: leave the Explorer's own date order alone.
+            return false;
+        }
+        if (!managed.includes(key)) {
+            await this.state.update(MANAGED_FOLDERS_KEY, [...managed, key]);
         }
 
         const entries: { name: string; isDirectory: boolean; stat: fs.Stats }[] = [];
@@ -134,6 +154,10 @@ export class NativeExplorerSync implements vscode.Disposable {
             }
         }
         return changed;
+    }
+
+    private managedFolders(): string[] {
+        return this.state.get<string[]>(MANAGED_FOLDERS_KEY, []);
     }
 
     dispose(): void {
