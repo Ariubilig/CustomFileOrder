@@ -155,6 +155,22 @@ export function moveSelection(
 }
 
 /**
+ * Send every selected name to the top or bottom of the list, keeping the
+ * selection's relative order. Returns null when nothing would change.
+ */
+export function moveSelectionToEdge(
+    order: readonly string[],
+    selected: ReadonlySet<string>,
+    edge: 'top' | 'bottom'
+): string[] | null {
+    const picked = order.filter(name => selected.has(name));
+    const rest = order.filter(name => !selected.has(name));
+    const result = edge === 'top' ? [...picked, ...rest] : [...rest, ...picked];
+
+    return result.every((name, index) => name === order[index]) ? null : result;
+}
+
+/**
  * Move a single entry back to where default sorting would have put it, leaving
  * the rest of the custom order untouched.
  */

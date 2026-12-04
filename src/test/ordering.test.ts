@@ -7,6 +7,7 @@ import {
     matchesPattern,
     migrateRules,
     moveSelection,
+    moveSelectionToEdge,
     restoreToDefaultPosition,
     SortableEntry
 } from '../ordering';
@@ -127,6 +128,25 @@ suite('moveSelection', () => {
     test('does not mutate the input', () => {
         move(['a', 'b'], 1);
         assert.deepStrictEqual(order, ['a', 'b', 'c', 'd']);
+    });
+});
+
+suite('moveSelectionToEdge', () => {
+    const order = ['a', 'b', 'c', 'd'];
+    const move = (selected: string[], edge: 'top' | 'bottom') => moveSelectionToEdge(order, new Set(selected), edge);
+
+    test('sends a single entry to the top', () => {
+        assert.deepStrictEqual(move(['c'], 'top'), ['c', 'a', 'b', 'd']);
+    });
+
+    test('sends a split selection to the bottom in relative order', () => {
+        assert.deepStrictEqual(move(['d', 'a'], 'bottom'), ['b', 'c', 'a', 'd']);
+    });
+
+    test('returns null when already there', () => {
+        assert.strictEqual(move(['a', 'b'], 'top'), null);
+        assert.strictEqual(move(['d'], 'bottom'), null);
+        assert.strictEqual(move([], 'top'), null);
     });
 });
 

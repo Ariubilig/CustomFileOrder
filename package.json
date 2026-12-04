@@ -65,6 +65,14 @@
         "icon": "$(arrow-down)"
       },
       {
+        "command": "customFileOrder.moveToTop",
+        "title": "Move to Top"
+      },
+      {
+        "command": "customFileOrder.moveToBottom",
+        "title": "Move to Bottom"
+      },
+      {
         "command": "customFileOrder.resetOrder",
         "title": "Reset to Default Order"
       },
@@ -188,14 +196,24 @@
           "group": "3_reorder@2"
         },
         {
-          "command": "customFileOrder.restoreItem",
+          "command": "customFileOrder.moveToTop",
           "when": "view == customFileOrder",
           "group": "3_reorder@3"
         },
         {
-          "command": "customFileOrder.resetOrder",
+          "command": "customFileOrder.moveToBottom",
           "when": "view == customFileOrder",
           "group": "3_reorder@4"
+        },
+        {
+          "command": "customFileOrder.restoreItem",
+          "when": "view == customFileOrder",
+          "group": "3_reorder@5"
+        },
+        {
+          "command": "customFileOrder.resetOrder",
+          "when": "view == customFileOrder",
+          "group": "3_reorder@6"
         },
         {
           "command": "customFileOrder.cut",
@@ -257,6 +275,14 @@
         },
         {
           "command": "customFileOrder.moveDown",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.moveToTop",
+          "when": "false"
+        },
+        {
+          "command": "customFileOrder.moveToBottom",
           "when": "false"
         },
         {
@@ -368,6 +394,16 @@
       {
         "command": "customFileOrder.moveDown",
         "key": "shift+alt+down",
+        "when": "focusedView == customFileOrder"
+      },
+      {
+        "command": "customFileOrder.moveToTop",
+        "key": "shift+alt+home",
+        "when": "focusedView == customFileOrder"
+      },
+      {
+        "command": "customFileOrder.moveToBottom",
+        "key": "shift+alt+end",
         "when": "focusedView == customFileOrder"
       },
       {

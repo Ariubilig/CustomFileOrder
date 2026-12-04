@@ -8,8 +8,8 @@ Make your important files stand out by moving them to the top, regardless of the
 
 ## Features
 
-- **Manual Ordering**: Move any file or folder Up or Down, from the context menu or with
-  `Shift+Alt+Up` / `Shift+Alt+Down`.
+- **Manual Ordering**: Move any file or folder Up or Down, or straight to the Top or Bottom,
+  from the context menu or with the keyboard.
 - **Multi-Select Moves**: Select several items and they move together as a block, keeping their
   relative order.
 - **Smart Sorting**: Keeps your projects organized exactly how you want them, with digit-aware
@@ -28,8 +28,9 @@ Make your important files stand out by moving them to the top, regardless of the
 
 1. **Open the View**: Look for the **"Custom File Order"** view in the Explorer sidebar.
 2. **Reorder**:
-   - Press `Shift+Alt+Up` / `Shift+Alt+Down`, or right-click any item and select
-     **"Move Up"** or **"Move Down"**.
+   - Use the [keyboard](#keyboard-shortcuts) (`Shift+Alt+Up` / `Shift+Alt+Down`), or
+     right-click any item and pick **Move Up**, **Move Down**, **Move to Top** or
+     **Move to Bottom**.
    - Select several items first and they move together as a block, keeping their relative
      order. Only items in the same folder move against each other.
    - The folder will automatically switch to "Custom Order" mode.
@@ -44,6 +45,7 @@ These apply while the **Custom File Order** view has focus. Plain arrow keys nav
 | Shortcut | Action |
 | --- | --- |
 | `Shift+Alt+Up` / `Shift+Alt+Down` | Move the selected item(s) up or down |
+| `Shift+Alt+Home` / `Shift+Alt+End` | Move the selected item(s) to the top or bottom |
 | `F2` | Rename |
 | `Delete` | Delete |
 | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | Cut / Copy / Paste |

@@ -8,6 +8,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Move to Top / Move to Bottom**, in the context menu and on `Shift+Alt+Home` /
+  `Shift+Alt+End`, for one item or a whole selection.
 - `customFileOrder.useFilesExclude` and `customFileOrder.exclude` settings.
 
 ### Changed

@@ -7,6 +7,7 @@ import { isExcluded } from './exclude';
 import {
     applyOrder,
     moveSelection,
+    moveSelectionToEdge,
     restoreToDefaultPosition,
     toPosix
 } from './ordering';
@@ -99,6 +100,35 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
      * these run from a held keyboard shortcut.
      */
     async moveItems(items: readonly FileItem[], offset: -1 | 1): Promise<void> {
+        await this.reorderSiblings(
+            items,
+            (order, selected) => moveSelection(order, selected, offset),
+            offset < 0 ? 'up' : 'down',
+            offset < 0 ? 'Already at the top' : 'Already at the bottom'
+        );
+    }
+
+    /** Send the given items to the top or bottom of their folder. */
+    async moveItemsToEdge(items: readonly FileItem[], edge: 'top' | 'bottom'): Promise<void> {
+        await this.reorderSiblings(
+            items,
+            (order, selected) => moveSelectionToEdge(order, selected, edge),
+            `to the ${edge}`,
+            `Already at the ${edge}`
+        );
+    }
+
+    /**
+     * Rewrite the order of the first item's folder with `reorder`. Only items
+     * sharing that folder take part, since siblings are all that can be
+     * reordered against each other.
+     */
+    private async reorderSiblings(
+        items: readonly FileItem[],
+        reorder: (order: string[], selected: ReadonlySet<string>) => string[] | null,
+        movedText: string,
+        unchangedText: string
+    ): Promise<void> {
         if (items.length === 0) {
             return;
         }
@@ -109,33 +139,29 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
             return;
         }
 
-        // Only items sharing a folder can be reordered against each other.
         const moving = items.filter((item: FileItem) => item.parentPath === parentPath);
 
         try {
-            const siblings = this.getFilesAndFolders(parentPath);
-            const newOrder = moveSelection(
-                siblings.map((sibling: FileItem) => sibling.fileName),
-                new Set(moving.map((item: FileItem) => item.fileName)),
-                offset
+            const newOrder = reorder(
+                this.getFilesAndFolders(parentPath).map((sibling: FileItem) => sibling.fileName),
+                new Set(moving.map((item: FileItem) => item.fileName))
             );
 
             if (!newOrder) {
-                vscode.window.setStatusBarMessage(
-                    offset < 0 ? 'Already at the top' : 'Already at the bottom',
-                    1500
-                );
+                vscode.window.setStatusBarMessage(unchangedText, 1500);
                 return;
             }
 
             await this.configManager.setOrderForFolder(parentPath, newOrder);
             this.refresh();
-
-            const label = moving.length === 1 ? `"${moving[0].fileName}"` : `${moving.length} items`;
-            vscode.window.setStatusBarMessage(`Moved ${label} ${offset < 0 ? 'up' : 'down'}`, 1500);
+            vscode.window.setStatusBarMessage(`Moved ${this.describe(moving)} ${movedText}`, 1500);
         } catch (error) {
             vscode.window.showErrorMessage(`Error moving item: ${error}`);
         }
+    }
+
+    private describe(items: readonly FileItem[]): string {
+        return items.length === 1 ? `"${items[0].fileName}"` : `${items.length} items`;
     }
 
     /** Put one item back where default sorting would place it. */

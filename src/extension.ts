@@ -58,6 +58,14 @@ export function activate(context: vscode.ExtensionContext) {
         await provider.moveItems(targets(item), 1);
     });
 
+    const moveToTopCommand = vscode.commands.registerCommand('customFileOrder.moveToTop', async (item?: any) => {
+        await provider.moveItemsToEdge(targets(item), 'top');
+    });
+
+    const moveToBottomCommand = vscode.commands.registerCommand('customFileOrder.moveToBottom', async (item?: any) => {
+        await provider.moveItemsToEdge(targets(item), 'bottom');
+    });
+
     const resetOrderCommand = vscode.commands.registerCommand('customFileOrder.resetOrder', async (item: any) => {
         // Always use parentPath to reset the list containing the item.
         // If item is undefined (command palette), default to workspace root.
@@ -167,6 +175,8 @@ export function activate(context: vscode.ExtensionContext) {
         revealInExplorerCommand,
         moveUpCommand,
         moveDownCommand,
+        moveToTopCommand,
+        moveToBottomCommand,
         resetOrderCommand,
         restoreItemCommand,
         newFileCommand,
