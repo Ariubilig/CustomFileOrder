@@ -4,6 +4,13 @@ All notable changes to the "custom-file-order" extension will be documented in t
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [1.4.0]
+
+### Fixed
+
+- Two ordering changes in one operation (such as cut and paste across folders) could undo each
+  other, because the second one started from settings read before the first was saved.
+
 ## [1.3.0]
 
 ### Added

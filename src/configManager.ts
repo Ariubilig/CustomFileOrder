@@ -81,5 +81,8 @@ export class ConfigManager {
 
     private async save(rules: RuleMap): Promise<void> {
         await this.configuration.update('rules', rules, vscode.ConfigurationTarget.Workspace);
+        // A WorkspaceConfiguration is a snapshot, so re-read it; otherwise the
+        // next write in the same operation would start from stale rules.
+        this.configuration = vscode.workspace.getConfiguration('customFileOrder');
     }
 }
