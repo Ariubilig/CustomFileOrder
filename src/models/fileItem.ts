@@ -2,8 +2,6 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 
 export class FileItem extends vscode.TreeItem {
-    public position: number = 0;
-    
     constructor(
         public readonly label: string,
         public readonly filePath: string,
@@ -18,7 +16,7 @@ export class FileItem extends vscode.TreeItem {
         this.id = this.filePath;
         this.tooltip = this.filePath;
         this.resourceUri = vscode.Uri.file(this.filePath);
-        
+
         if (isDirectory) {
             this.contextValue = 'folder';
             this.iconPath = vscode.ThemeIcon.Folder;
@@ -37,11 +35,7 @@ export class FileItem extends vscode.TreeItem {
         return path.basename(this.filePath);
     }
 
-    get folderPath(): string {
-        return path.dirname(this.filePath);
-    }
-
-    // Add visual indicator for custom ordered folders
+    /** Mark a folder that carries its own ordering rule. */
     updateContextValue(hasCustomOrder: boolean): void {
         if (this.isDirectory && hasCustomOrder) {
             this.contextValue = 'folder-custom';

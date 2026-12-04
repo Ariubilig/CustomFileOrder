@@ -398,7 +398,7 @@
   "badges": [
     {
       "url": "https://img.shields.io/badge/VS%20Code-Extension-blue",
-      "href": "https://marketplace.visualstudio.com/items?itemName=your-publisher-name.custom-file-order",
+      "href": "https://marketplace.visualstudio.com/items?itemName=RARI.custom-file-order",
       "description": "VS Code Extension"
     }
   ]

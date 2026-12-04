@@ -10,6 +10,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Two ordering changes in one operation (such as cut and paste across folders) could undo each
   other, because the second one started from settings read before the first was saved.
+- The compiled tests are no longer shipped inside the extension package.
+- The Marketplace badge linked to a placeholder publisher.
 
 ## [1.3.0]
 

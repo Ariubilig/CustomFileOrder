@@ -37,11 +37,6 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
     }
 
     getChildren(element?: FileItem): Promise<FileItem[]> {
-        if (!this.workspaceRoot) {
-            vscode.window.showInformationMessage('No workspace folder');
-            return Promise.resolve([]);
-        }
-
         const folderPath = element ? element.filePath : this.workspaceRoot;
         return Promise.resolve(this.getFilesAndFolders(folderPath));
     }
@@ -60,7 +55,7 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
             const ordered = applyOrder(entries, customOrder, this.configManager.getDefaultFoldersFirst());
             const showIndicator = this.configManager.getShowCustomOrderIndicator();
 
-            return ordered.map((entry, index) => {
+            return ordered.map(entry => {
                 const fullPath = path.join(folderPath, entry.name);
                 const item = new FileItem(
                     entry.name,
@@ -69,7 +64,6 @@ export class CustomFileOrderProvider implements vscode.TreeDataProvider<FileItem
                     entry.isDirectory,
                     folderPath
                 );
-                item.position = index;
 
                 if (showIndicator && entry.isDirectory) {
                     // A folder is marked when it carries its own rule, not when
